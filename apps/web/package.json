@@ -5,11 +5,11 @@
     "predev": "node scripts/copy-pdf-worker.js",
     "dev": "next dev --turbopack",
     "prebuild": "node scripts/copy-pdf-worker.js",
-    "build": "next build",
+    "build": "next build --webpack",
     "prebuild:prod": "node scripts/copy-pdf-worker.js",
-    "build:prod": "next build && node scripts/inject-sw-version.js out && node scripts/add-sri.js out && node scripts/generate-integrity-manifest.js out",
+    "build:prod": "next build --webpack && node scripts/inject-sw-version.js out && node scripts/add-sri.js out && node scripts/generate-integrity-manifest.js out",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "eslint . --ext .ts,.tsx"
   },
   "dependencies": {
     "@agam-space/client": "workspace:*",
@@ -39,7 +39,7 @@
     "idb": "^8.0.4",
     "libsodium-wrappers-sumo": "^0.8.4",
     "lucide-react": "^1.88.0",
-    "next": "15.5.28",
+    "next": "16.5.1",
     "next-themes": "^0.4.6",
     "react": "19.3.1",
     "react-day-picker": "^10.0.2",
@@ -59,7 +59,7 @@
     "autoprefixer": "^10.7.1",
     "cheerio": "^1.2.0",
     "eslint": "^9",
-    "eslint-config-next": "15.5.20",
+    "eslint-config-next": "16.5.1",
     "glob": "^15.0.2",
     "postcss": "^8.5.34",
     "tailwindcss": "^3.4.19",
