@@ -10,6 +10,12 @@ import {
   generateRegistrationOptions,
   verifyRegistrationResponse,
 } from '@simplewebauthn/server';
+import { COSEALG } from '@simplewebauthn/server/helpers';
+
+// Keep device credentials on the classic algorithms this app has always used.
+// SimpleWebAuthn 14 starts preferring ML-DSA-44 when the runtime supports PQC,
+// which would silently change the key type of every new trusted device.
+const SUPPORTED_ALGORITHMS = [COSEALG.EdDSA, COSEALG.ES256, COSEALG.RS256];
 import { TrustedDevicesService } from './trusted-devices.service';
 import { ulid } from 'ulid';
 import { AppConfigService } from '@/config/config.service';
@@ -185,6 +191,7 @@ export class WebAuthnService {
         userVerification: 'preferred',
         residentKey: 'preferred',
       },
+      supportedAlgorithmIDs: SUPPORTED_ALGORITHMS,
     });
 
     this.registrationChallengeStore[deviceId] = {
@@ -228,6 +235,7 @@ export class WebAuthnService {
         expectedChallenge: challengeRecord.challenge,
         expectedOrigin: origin,
         expectedRPID: rpId,
+        supportedAlgorithmIDs: SUPPORTED_ALGORITHMS,
       });
     } catch (error) {
       console.error(
