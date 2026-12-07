@@ -35,3 +35,5 @@ allowBuilds:
   unrs-resolver: true
   '@scarf/scarf': false
   core-js: false
+  # jest-haste-map optional native watcher (watch mode only); pure JS fallback is used
+  '@parcel/watcher': false
