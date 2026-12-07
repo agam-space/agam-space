@@ -15,7 +15,9 @@ import { ulid } from 'ulid';
 import { AppConfigService } from '@/config/config.service';
 import { UnlockChallengeResponseDto } from './dto/trusted-devices.dto';
 import { fromBase64Url } from '@agam-space/core';
-import { RegisterDeviceRequest } from '@agam-space/shared-types';
+import { PqDeviceRewrapRequest, RegisterDeviceRequest } from '@agam-space/shared-types';
+import { E2eeKeysService } from '@/modules/user-key/e2ee-keys.service';
+import { ChallengeVerificationService } from '@/modules/user-key/challenge-verification.service';
 
 interface ChallengeStore {
   [key: string]: {
@@ -41,7 +43,9 @@ export class WebAuthnService {
   private registrationChallengeStore: RegistrationChallengeStore = {};
   constructor(
     private readonly trustedDevicesService: TrustedDevicesService,
-    private readonly appConfigService: AppConfigService
+    private readonly appConfigService: AppConfigService,
+    private readonly e2eeKeysService: E2eeKeysService,
+    private readonly challengeVerification: ChallengeVerificationService
   ) {}
 
   async generateUnlockChallenge(
@@ -149,7 +153,11 @@ export class WebAuthnService {
       device.id,
       verification.authenticationInfo.newCounter
     );
-    return { unlockKey: device.unlockKey };
+    return {
+      unlockKey: device.unlockKey,
+      encryptedCmkPq: device.encryptedCmkPq ?? undefined,
+      devicePqPublicKey: device.devicePqPublicKey ?? undefined,
+    };
   }
 
   async generateRegistrationOptions(
@@ -247,6 +255,41 @@ export class WebAuthnService {
       encryptedCMK: registerDevice.encryptedCMK,
       deviceName: registerDevice.deviceName,
       counter,
+      devicePqPublicKey: registerDevice.devicePqPublicKey,
+      encryptedCmkPq: registerDevice.encryptedCmkPq,
+    });
+  }
+
+  async rewrapDevicePq(
+    userId: string,
+    deviceId: string,
+    request: PqDeviceRewrapRequest
+  ): Promise<void> {
+    const device = await this.trustedDevicesService.getDeviceByIdForUser(deviceId, userId);
+    if (!device) {
+      throw new NotFoundException('Trusted device not found');
+    }
+
+    const userKeys = await this.e2eeKeysService.findUserKeys(userId);
+    if (!userKeys) {
+      throw new BadRequestException('User keys not found');
+    }
+
+    await this.challengeVerification.verifyChallengeAndSignature({
+      signature: request.challengeData.signature,
+      timestamp: request.challengeData.timestamp,
+      publicKey: userKeys.identityPublicKey,
+      payload: {
+        devicePqPublicKey: request.devicePqPublicKey,
+        encryptedCmkPq: request.encryptedCmkPq,
+      },
+      pqPublicKey: userKeys.identityPqPublicKey,
+      pqSignature: request.challengeData.pqSignature,
+    });
+
+    await this.trustedDevicesService.setDevicePqFields(deviceId, userId, {
+      devicePqPublicKey: request.devicePqPublicKey,
+      encryptedCmkPq: request.encryptedCmkPq,
     });
   }
 

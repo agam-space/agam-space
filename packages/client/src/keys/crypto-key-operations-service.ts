@@ -35,6 +35,7 @@ export class CryptoKeyOperationsService implements ICryptoKeyOperationsService {
       const identityKeys = await IdentityKeyManager.generateIdentityKeys(identitySeed);
       this.keyManager.setIdentitySignKeyPair(identityKeys.signKey);
       this.keyManager.setIdentityEncKeyPair(identityKeys.encKey);
+      this.keyManager.setIdentityPqSignKeyPair(identityKeys.pqSignKey);
     } else {
       // Legacy: derive identity keypair directly from CMK
       const legacyIdentityKeyPair = await IdentityKeyManager.generateIdentityKeyPairWithCmk(
@@ -70,6 +71,18 @@ export class CryptoKeyOperationsService implements ICryptoKeyOperationsService {
 
   async getIdentitySignPubKey(): Promise<Uint8Array | null> {
     return this.keyManager.getIdentitySignKeyPair()?.publicKey || null;
+  }
+
+  async signWithIdentityPq(message: Uint8Array): Promise<Uint8Array> {
+    const pqKey = this.keyManager.getIdentityPqSignKeyPair();
+    if (!pqKey) {
+      throw new Error('Identity post-quantum sign key not available');
+    }
+    return IdentityKeyManager.signPq(message, pqKey.privateKey);
+  }
+
+  async getIdentityPqSignPubKey(): Promise<Uint8Array | null> {
+    return this.keyManager.getIdentityPqSignKeyPair()?.publicKey || null;
   }
 
   async encryptAndEncodeWithCmk(plaintext: Uint8Array): Promise<string> {

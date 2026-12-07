@@ -8,13 +8,16 @@ const config = {
   testMatch: ['<rootDir>/test/**/*.test.ts'],
   coverageDirectory: '<rootDir>/coverage',
   transform: {
-    '^.+\\.tsx?$': [
+    '^.+\\.(ts|tsx|js|mjs)$': [
       'ts-jest',
       {
         tsconfig: '<rootDir>/tsconfig.test.json',
       },
     ],
   },
+  // pnpm resolves ESM deps to their real path under node_modules/.pnpm, so the
+  // shared preset's pattern has to be widened here for @noble to be transpiled.
+  transformIgnorePatterns: ['/node_modules/(?!(\\.pnpm/(@noble\\+|@noble/)|@noble))'],
 };
 
 module.exports = config;

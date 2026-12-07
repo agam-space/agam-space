@@ -5,6 +5,7 @@ export class KeyManager {
   private cmk: Uint8Array | null = null;
   private identitySignKeyPair: IdentityKeyPair | null = null;
   private identityEncKeyPair: IdentityKeyPair | null = null;
+  private identityPqSignKeyPair: IdentityKeyPair | null = null;
   private readonly fileKeyStore = new MemoryKeyStore<string, Uint8Array>(500, 10 * 60 * 1000);
   private readonly folderStore = new MemoryKeyStore<string, Uint8Array>(500, 10 * 60 * 1000);
 
@@ -30,6 +31,14 @@ export class KeyManager {
 
   getIdentityEncKeyPair(): IdentityKeyPair | null {
     return this.identityEncKeyPair;
+  }
+
+  setIdentityPqSignKeyPair(keyPair: IdentityKeyPair) {
+    this.identityPqSignKeyPair = keyPair;
+  }
+
+  getIdentityPqSignKeyPair(): IdentityKeyPair | null {
+    return this.identityPqSignKeyPair;
   }
 
   setFileKey(fileId: string, key: Uint8Array) {

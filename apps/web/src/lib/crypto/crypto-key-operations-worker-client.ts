@@ -6,6 +6,8 @@ import { ICryptoKeyOperationsService } from '@agam-space/client';
  */
 interface CryptoKeysWorkerAPI extends ICryptoKeyOperationsService {
   clear(): Promise<void>;
+  signWithIdentityPq(message: Uint8Array): Promise<Uint8Array>;
+  getIdentityPqSignPubKey(): Promise<Uint8Array | null>;
 }
 
 /**
@@ -66,6 +68,20 @@ export class CryptoKeyOperationsWorkerClient implements ICryptoKeyOperationsServ
 
   async getIdentitySignPubKey(): Promise<Uint8Array | null> {
     return this.workerApi?.getIdentitySignPubKey() || null;
+  }
+
+  async signWithIdentityPq(message: Uint8Array): Promise<Uint8Array> {
+    if (!this.workerApi) {
+      throw new Error('Worker not initialized. Call initKeys() first.');
+    }
+    return this.workerApi.signWithIdentityPq(message);
+  }
+
+  async getIdentityPqSignPubKey(): Promise<Uint8Array | null> {
+    if (!this.workerApi) {
+      return null;
+    }
+    return this.workerApi.getIdentityPqSignPubKey();
   }
 
   async encryptAndEncodeWithCmk(data: Uint8Array): Promise<string> {

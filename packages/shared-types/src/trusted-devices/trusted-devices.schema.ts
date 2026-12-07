@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { datetimeSchema, UlidSchema } from '../common.schema';
+import { E2eeChallengeSchema } from '../e2ee/e2ee.schema';
 
 // Base device schema
 export const TrustedDeviceSchema = z.object({
@@ -16,6 +17,8 @@ export const TrustedDeviceSchema = z.object({
   createdAt: datetimeSchema,
   lastUsedAt: datetimeSchema.nullable(),
   counter: z.number().int().nonnegative(),
+  devicePqPublicKey: z.string().min(1500).max(1700).nullable().optional(),
+  encryptedCmkPq: z.string().min(1400).max(2000).nullable().optional(),
 });
 
 export type TrustedDevice = z.infer<typeof TrustedDeviceSchema>;
@@ -31,6 +34,8 @@ export const RegisterDeviceRequestSchema = z.object({
   deviceName: z.string().min(1).max(100),
   challenge: z.string().optional(),
   deviceId: UlidSchema,
+  devicePqPublicKey: z.string().min(1500).max(1700).optional(),
+  encryptedCmkPq: z.string().min(1400).max(2000).optional(),
 });
 
 export type RegisterDeviceRequest = z.infer<typeof RegisterDeviceRequestSchema>;
@@ -80,6 +85,8 @@ export type UnlockAssertionRequest = z.infer<typeof UnlockAssertionRequestSchema
 // Device unlock response
 export const UnlockResponseSchema = z.object({
   unlockKey: z.string().min(1).max(1000), // Decrypted unlock key
+  encryptedCmkPq: z.string().min(1400).max(2000).nullable().optional(),
+  devicePqPublicKey: z.string().min(1500).max(1700).nullable().optional(),
 });
 
 export type UnlockResponse = z.infer<typeof UnlockResponseSchema>;
@@ -93,6 +100,8 @@ export const DeviceInfoSchema = TrustedDeviceSchema.pick({
   credentialId: true,
   encryptedCMK: true,
   devicePublicKey: true,
+  devicePqPublicKey: true,
+  encryptedCmkPq: true,
 }).extend({});
 
 export type DeviceInfo = z.infer<typeof DeviceInfoSchema>;
@@ -108,3 +117,22 @@ export const RegisterDeviceResponseSchema = z.object({
 });
 
 export type RegisterDeviceResponse = z.infer<typeof RegisterDeviceResponseSchema>;
+
+// Post-quantum device key rewrap request
+export const PqDeviceRewrapRequestSchema = z.object({
+  challengeData: E2eeChallengeSchema,
+  devicePqPublicKey: z
+    .string()
+    .min(1500)
+    .max(1700)
+    .regex(/^[A-Za-z0-9+/]*={0,2}$/, 'Invalid base64 post-quantum public key')
+    .describe('ML-KEM-768 device public key, base64 encoded'),
+  encryptedCmkPq: z
+    .string()
+    .min(1400)
+    .max(2000)
+    .regex(/^[A-Za-z0-9+/]*={0,2}$/, 'Invalid base64 post-quantum encrypted CMK')
+    .describe('CMK sealed to the device post-quantum key, base64 encoded'),
+});
+
+export type PqDeviceRewrapRequest = z.infer<typeof PqDeviceRewrapRequestSchema>;

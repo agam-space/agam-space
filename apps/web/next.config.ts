@@ -4,6 +4,11 @@ import { randomBytes } from 'crypto';
 const nextConfig: NextConfig = {
   output: 'export',
   trailingSlash: true,
+  // @noble/post-quantum is ESM-only; core (CommonJS) requires it, so webpack must
+  // bundle it rather than treat it as an external.
+  experimental: {
+    esmExternals: 'loose',
+  },
   transpilePackages: ['@agam-space/client', 'agam-space/core', 'agam-space/shared-types'],
   typescript: {
     ignoreBuildErrors: false,

@@ -36,6 +36,9 @@ export const userKeys = pgTable('user_keys', {
   // Identity encryption public key (X25519)
   identityEncPubKey: text('identity_enc_pub_key'),
 
+  // Identity post-quantum signing public key (ML-DSA-65)
+  identityPqPublicKey: text('identity_pq_public_key'),
+
   // Identity fingerprint - human-readable 4-word EFF fingerprint
   identityFingerprint: text('identity_fingerprint').unique(),
 

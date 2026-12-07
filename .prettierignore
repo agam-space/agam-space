@@ -15,6 +15,9 @@ migrations/
 *.log
 logs/
 
+# Local implementation run notes
+.impl-runs/
+
 # OS
 .DS_Store
 Thumbs.db

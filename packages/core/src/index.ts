@@ -8,5 +8,6 @@ export * from './utils/sodium-loader';
 
 export * from './identity-key';
 export * from './device-key';
+export * from './hybrid-seal';
 export * from './cmk-challenge';
 export * from './fingerprint';

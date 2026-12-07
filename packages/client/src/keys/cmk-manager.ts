@@ -18,6 +18,7 @@ export interface BootstrapResult {
   encRecoveryWithCmk: string;
   identityPublicKey: string;
   identityEncPubKey: string;
+  identityPqPublicKey: string;
   encIdentitySeed: string;
   kdfOptions: {
     type: string;
@@ -69,6 +70,7 @@ export class CmkManager {
       encRecoveryWithCmk,
       identityPublicKey: toBase64(identityKeys.signKey.publicKey),
       identityEncPubKey: toBase64(identityKeys.encKey.publicKey),
+      identityPqPublicKey: toBase64(identityKeys.pqSignKey.publicKey),
       encIdentitySeed,
       kdfOptions,
     };

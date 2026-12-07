@@ -1,4 +1,5 @@
 import {
+  EnrollPqIdentityRequestSchema,
   ResetCmkPasswordRequestSchema,
   ResetRecoveryKeyRequestSchema,
   MigrateIdentitySeedRequestSchema,
@@ -16,3 +17,5 @@ export class ResetCmkPasswordRequestDto extends createZodDto(ResetCmkPasswordReq
 export class ResetRecoveryKeyRequestDto extends createZodDto(ResetRecoveryKeyRequestSchema) {}
 
 export class MigrateIdentitySeedRequestDto extends createZodDto(MigrateIdentitySeedRequestSchema) {}
+
+export class EnrollPqIdentityRequestDto extends createZodDto(EnrollPqIdentityRequestSchema) {}

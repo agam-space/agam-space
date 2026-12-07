@@ -24,6 +24,7 @@ export async function setupCmkWithPassword(password: string) {
     identityPublicKey: result.identityPublicKey,
     identityEncPubKey: result.identityEncPubKey,
     encIdentitySeed: result.encIdentitySeed,
+    identityPqPublicKey: result.identityPqPublicKey,
   };
 
   const userKeys = await setupE2eeKeysApi(payload);

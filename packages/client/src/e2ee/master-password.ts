@@ -83,7 +83,14 @@ export async function resetMasterPassword(
     const signaturePayload = {
       encCmkWithPassword,
     };
-    const signatureResult = await generateCmkChallenge(signaturePayload, privateKey);
+    // Sign with both keys: accounts enrolled in post-quantum signing require the
+    // ML-DSA-65 signature, while classic-only accounts simply ignore it server-side.
+    const signatureResult = await generateCmkChallenge(
+      signaturePayload,
+      privateKey,
+      undefined,
+      message => IdentityKeyManager.signPq(message, identityKeys.pqSignKey.privateKey)
+    );
 
     const request: ResetCmkPasswordRequest = {
       encCmkWithPassword,

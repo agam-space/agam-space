@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@noble/hashes": "^1.8.0",
+    "@noble/post-quantum": "^0.7.1",
     "bs58": "^6.0.0",
     "libsodium-wrappers-sumo": "^0.8.4",
     "zod": "^4.6.7"

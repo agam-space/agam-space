@@ -7,13 +7,16 @@ const config = {
   rootDir: '../..',
   setupFilesAfterEnv: ['<rootDir>/packages/client/test/setup.ts'],
   transform: {
-    '^.+\\.tsx?$': [
+    '^.+\\.(ts|tsx|js|mjs)$': [
       'ts-jest',
       {
         tsconfig: '<rootDir>/packages/client/tsconfig.test.json',
       },
     ],
   },
+  // @noble/post-quantum is ESM-only and resolves through .pnpm in the workspace,
+  // so it must be transpiled rather than ignored like other node_modules.
+  transformIgnorePatterns: ['/node_modules/(?!(\\.pnpm/(@noble\\+|@noble/)|@noble))'],
   moduleNameMapper: {
     '^@agam-space/(.*)$': '<rootDir>/packages/$1/src',
   },

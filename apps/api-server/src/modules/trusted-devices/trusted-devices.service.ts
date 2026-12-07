@@ -30,6 +30,8 @@ export class TrustedDevicesService {
       encryptedCMK: string;
       deviceName: string;
       counter: number;
+      devicePqPublicKey?: string;
+      encryptedCmkPq?: string;
     }
   ): Promise<DeviceInfo> {
     const [created] = await this.db
@@ -45,6 +47,8 @@ export class TrustedDevicesService {
         encryptedCMK: device.encryptedCMK,
         deviceName: device.deviceName,
         counter: device.counter,
+        devicePqPublicKey: device.devicePqPublicKey,
+        encryptedCmkPq: device.encryptedCmkPq,
       })
       .returning();
     return DeviceInfoSchema.parse(created);
@@ -70,6 +74,8 @@ export class TrustedDevicesService {
         credentialId: trustedDevices.credentialId,
         encryptedCMK: trustedDevices.encryptedCMK, // <-- Ensure encryptedCMK is returned
         devicePublicKey: trustedDevices.devicePublicKey, // <-- Ensure devicePublicKey is returned
+        devicePqPublicKey: trustedDevices.devicePqPublicKey,
+        encryptedCmkPq: trustedDevices.encryptedCmkPq,
       })
       .from(trustedDevices)
       .where(eq(trustedDevices.userId, userId))
@@ -120,5 +126,19 @@ export class TrustedDevicesService {
       .where(and(eq(trustedDevices.id, deviceId), eq(trustedDevices.userId, userId)))
       .limit(1);
     return device ? TrustedDeviceSchema.parse(device) : null;
+  }
+
+  async setDevicePqFields(
+    deviceId: string,
+    userId: string,
+    fields: { devicePqPublicKey: string; encryptedCmkPq: string }
+  ): Promise<void> {
+    await this.db
+      .update(trustedDevices)
+      .set({
+        devicePqPublicKey: fields.devicePqPublicKey,
+        encryptedCmkPq: fields.encryptedCmkPq,
+      })
+      .where(and(eq(trustedDevices.id, deviceId), eq(trustedDevices.userId, userId)));
   }
 }

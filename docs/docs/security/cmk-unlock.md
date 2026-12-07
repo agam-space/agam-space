@@ -77,20 +77,22 @@ sequenceDiagram
     User->>Browser: Enter master password
 
     Browser->>Browser: Generate device keypair (X25519)
+    Browser->>Browser: Generate device keypair (ML-KEM-768)
     Browser->>Browser: Generate server nonce (16 bytes)
     Browser->>Browser: Generate device seed (16 bytes)
     Browser->>Browser: Generate salt (16 bytes)
     Browser->>Browser: Derive unlock key (Argon2id)
-    Browser->>Browser: Encrypt device private key
-    Browser->>Browser: Encrypt CMK with device public key
+    Browser->>Browser: Encrypt device private keys
+    Browser->>Browser: Seal CMK with X25519 + ML-KEM-768<br/>(hybrid envelope v2)
+    Browser->>Browser: Seal CMK with X25519 only<br/>(classic, retained)
 
     Browser->>WebAuthn: Create WebAuthn credential
     WebAuthn->>Browser: Credential created
 
-    Browser->>Server: Send server nonce, encrypted CMK, device public key
-    Server->>Server: Store server nonce, encrypted CMK, public key
+    Browser->>Server: Send server nonce, sealed CMK (both), device public keys
+    Server->>Server: Store server nonce, sealed CMKs, public keys
 
-    Browser->>Browser: Store in IndexedDB:<br/>encrypted private key, device seed,<br/>salt, public key
+    Browser->>Browser: Store in IndexedDB:<br/>encrypted private keys, device seed,<br/>salt, public keys
 ```
 
 **Subsequent logins:**
@@ -113,8 +115,11 @@ sequenceDiagram
 
     Browser->>Browser: Retrieve device seed + salt (IndexedDB)
     Browser->>Browser: Derive unlock key (Argon2id)
-    Browser->>Browser: Decrypt device private key
-    Browser->>Browser: Decrypt CMK with private key
+    Browser->>Browser: Decrypt device private keys (X25519 + ML-KEM-768)
+    Browser->>Browser: Open hybrid seal (v2) with both keys
+    alt Hybrid seal unavailable or invalid
+        Browser->>Browser: Fall back to classic sealed box (X25519)
+    end
     Browser->>Browser: Load CMK into memory
 
     Note over Browser,Server: Split-key model:<br/>Server nonce + Client seed/salt
@@ -123,18 +128,22 @@ sequenceDiagram
 **Registration (one-time):**
 
 1. Client generates device keypair (X25519 public/private keys)
-2. Client generates random PRF input (32 bytes)
-3. Client generates random server nonce (16 bytes)
-4. WebAuthn credential created with PRF extension (if supported)
-5. If PRF not supported, client generates random device seed (16 bytes)
-6. Client generates random salt (16 bytes)
-7. Unlock key derived using Argon2id from: server nonce + (PRF output or device
+2. Client generates an ML-KEM-768 keypair
+3. Client generates random PRF input (32 bytes)
+4. Client generates random server nonce (16 bytes)
+5. WebAuthn credential created with PRF extension (if supported)
+6. If PRF not supported, client generates random device seed (16 bytes)
+7. Client generates random salt (16 bytes)
+8. Unlock key derived using Argon2id from: server nonce + (PRF output or device
    seed) + salt
-8. Device private key encrypted with derived unlock key
-9. CMK encrypted with device public key
-10. **Server stores:** Server nonce, encrypted CMK, device public key
-11. **Client stores in IndexedDB:** Encrypted device private key, salt, device
-    public key (device seed only if PRF not supported)
+9. Device private keys encrypted with derived unlock key
+10. CMK sealed with hybrid envelope v2 (X25519 + ML-KEM-768); the classic X25519
+    sealed box is produced as well and kept alongside
+11. **Server stores:** Server nonce, classic sealed CMK (`encrypted_cmk`),
+    hybrid sealed CMK (`encrypted_cmk_pq`), device public keys
+    (`device_pq_public_key`)
+12. **Client stores in IndexedDB:** Encrypted device private keys, salt, device
+    public keys (device seed only if PRF not supported)
 
 **Subsequent logins:**
 
@@ -148,9 +157,15 @@ sequenceDiagram
 7. Client retrieves salt from IndexedDB (and device seed if PRF not used)
 8. Unlock key derived using Argon2id from: server nonce + (PRF output or device
    seed) + salt
-9. Derived unlock key decrypts device private key
-10. Device private key decrypts CMK
-11. CMK loaded into memory
+9. Derived unlock key decrypts the device private keys (X25519 + ML-KEM-768)
+10. Client opens the hybrid seal with both private keys, deriving the key as
+    `BLAKE3(x25519SharedSecret || mlkem768SharedSecret || "agam-space-hybrid-seal-v1", 32 bytes)`
+11. If the hybrid path fails (missing local key, corrupted envelope, version
+    mismatch), client falls back to the classic sealed box
+12. CMK loaded into memory
+13. If the device was registered before the upgrade, the client now seals the
+    CMK with the hybrid seal and uploads it (`encrypted_cmk_pq`,
+    `device_pq_public_key`)
 
 **PRF Extension:**
 
@@ -174,15 +189,16 @@ client storage theft alone can decrypt the CMK:
 **Server stores:**
 
 - Server nonce (16 bytes, stored in database as `unlockKey`)
-- Encrypted CMK
-- Device public key
+- Encrypted CMK — classic X25519 sealed box (`encrypted_cmk`)
+- Hybrid sealed CMK (`encrypted_cmk_pq`)
+- Device public keys (`device_pq_public_key` for ML-KEM-768)
 
 **Client stores (IndexedDB, persisted by default):**
 
-- Encrypted device private key
+- Encrypted device private keys (X25519 + ML-KEM-768)
 - Device seed (16 bytes, only if PRF not supported)
 - Salt (16 bytes)
-- Device public key
+- Device public keys
 
 **Note:** Client data persists across logouts by default. This allows biometric
 unlock without re-registration after logout. Users can enable "Clear on logout"
@@ -209,6 +225,8 @@ unlockKey = Argon2id(serverNonce + deviceSeed, salt)
   from device secure hardware
 - **Device cloning (with PRF):** PRF output bound to device secure element,
   cannot be extracted
+- **Quantum attack on the key exchange:** the hybrid seal additionally requires
+  breaking ML-KEM-768, and identity signatures require forging ML-DSA-65
 
 **Requirements for successful unlock:**
 
@@ -217,8 +235,35 @@ unlockKey = Argon2id(serverNonce + deviceSeed, salt)
 3. Server nonce (released only after WebAuthn proof)
 4. PRF-derived key (if supported) or device seed + salt from client IndexedDB
 5. Derive unlock key using Argon2id
-6. Decrypt device private key
-7. Decrypt CMK with device private key
+6. Decrypt device private keys
+7. Open the CMK seal — hybrid first, classic fallback
+
+**Post-quantum device wrapping:**
+
+The CMK is sealed twice. The classic path is an X25519 `crypto_box_seal`. The
+hybrid path is envelope version 2:
+
+```
+c = ephemeralX25519PublicKey (32)
+  || mlkem768CipherText (1088)
+  || XChaCha20Poly1305Ciphertext
+n = 24-byte nonce
+v = 2
+```
+
+The AEAD key is
+`BLAKE3(x25519SharedSecret || mlkem768SharedSecret || "agam-space-hybrid-seal-v1", 32 bytes)`,
+so recovering the CMK requires **both** the X25519 and the ML-KEM-768 private
+keys. Breaking only one algorithm is insufficient.
+
+Unlock always prefers the hybrid seal and falls back to the classic sealed box
+on any failure, so post-quantum problems cannot lock a device out. Devices
+registered after the upgrade are sealed this way immediately. Devices registered
+earlier are re-wrapped during their next trusted-device unlock, because the
+ML-KEM secret key must be sealed with the key derived from the WebAuthn ceremony
+(PRF output or stored device seed plus the server nonce revealed only after a
+successful assertion) — that key does not exist outside an unlock. Devices that
+never unlock again keep the classic seal and the same security as before.
 
 **Device Registration:**
 

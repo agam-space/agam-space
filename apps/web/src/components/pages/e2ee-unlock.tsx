@@ -105,6 +105,8 @@ export default function E2eeUnlockPage() {
         deviceId: serverDevice.id,
         encryptedCMK: serverDevice.encryptedCMK,
         devicePublicKey: serverDevice.devicePublicKey,
+        encryptedCmkPq: serverDevice.encryptedCmkPq,
+        devicePqPublicKey: serverDevice.devicePqPublicKey,
       });
 
       const initError = await initializeCmk(cmk);

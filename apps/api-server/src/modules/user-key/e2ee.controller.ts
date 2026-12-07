@@ -12,6 +12,7 @@ import { ApiBearerAuth, ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nes
 
 import { AuthRequired, CurrentUser } from '../auth/auth.decorator';
 import {
+  EnrollPqIdentityRequestDto,
   ResetCmkPasswordRequestDto,
   ResetRecoveryKeyRequestDto,
   MigrateIdentitySeedRequestDto,
@@ -152,5 +153,33 @@ export class E2eeController {
     @Body() body: MigrateIdentitySeedRequestDto
   ): Promise<UserKeysDto> {
     return await this.userKeysService.migrateIdentitySeed(user.id, body);
+  }
+
+  @Post('/pq-enroll')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Enroll post-quantum identity key',
+    description:
+      'Store the ML-DSA-65 identity signing public key derived from the identity seed, enabling hybrid challenge verification.',
+  })
+  @ApiBody({ type: EnrollPqIdentityRequestDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Post-quantum identity key enrolled successfully',
+    type: UserKeysDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid challenge or post-quantum signature',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Not authenticated',
+  })
+  async enrollPqIdentity(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() body: EnrollPqIdentityRequestDto
+  ): Promise<UserKeysDto> {
+    return await this.userKeysService.enrollPqIdentity(user.id, body);
   }
 }

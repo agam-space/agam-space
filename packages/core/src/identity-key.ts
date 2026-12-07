@@ -1,4 +1,5 @@
 import sodium from 'libsodium-wrappers-sumo';
+import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
 import { getSodium } from './utils/sodium-loader';
 import { randomBytes } from './crypto';
 
@@ -10,11 +11,13 @@ export interface IdentityKeyPair {
 export interface IdentityKeys {
   signKey: IdentityKeyPair;
   encKey: IdentityKeyPair;
+  pqSignKey: IdentityKeyPair;
 }
 
 const enum IdentityKeyName {
   SIGN_V1 = 'agam-space-identity-sign-key-v1',
   ENC_V1 = 'agam-space-identity-enc-key-v1',
+  PQ_SIGN_V1 = 'agam-space-identity-sign-key-v2',
 }
 
 export const IdentityKeyManager = {
@@ -44,8 +47,15 @@ export const IdentityKeyManager = {
 
     const x25519Seed = sodium_instance.crypto_generichash(32, identitySeed, IdentityKeyName.ENC_V1);
 
+    const pqSignSeed = sodium_instance.crypto_generichash(
+      32,
+      identitySeed,
+      IdentityKeyName.PQ_SIGN_V1
+    );
+
     const signKeyPair = sodium.crypto_sign_seed_keypair(ed25519Seed);
     const encKeyPair = sodium.crypto_box_seed_keypair(x25519Seed);
+    const pqSignKeyPair = ml_dsa65.keygen(pqSignSeed);
 
     return {
       signKey: {
@@ -55,6 +65,10 @@ export const IdentityKeyManager = {
       encKey: {
         publicKey: encKeyPair.publicKey,
         privateKey: encKeyPair.privateKey,
+      },
+      pqSignKey: {
+        publicKey: pqSignKeyPair.publicKey,
+        privateKey: pqSignKeyPair.secretKey,
       },
     };
   },
@@ -75,5 +89,23 @@ export const IdentityKeyManager = {
     publicKey: Uint8Array
   ): Promise<boolean> {
     return (await getSodium()).crypto_sign_verify_detached(signature, message, publicKey);
+  },
+
+  /**
+   * Sign a message using the post-quantum (ML-DSA-65) identity private key
+   */
+  async signPq(message: Uint8Array, privateKey: Uint8Array): Promise<Uint8Array> {
+    return ml_dsa65.sign(message, privateKey);
+  },
+
+  /**
+   * Verify a post-quantum (ML-DSA-65) signature using the identity public key
+   */
+  async verifyPq(
+    message: Uint8Array,
+    signature: Uint8Array,
+    publicKey: Uint8Array
+  ): Promise<boolean> {
+    return ml_dsa65.verify(signature, message, publicKey);
   },
 };

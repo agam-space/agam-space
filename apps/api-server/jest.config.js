@@ -8,7 +8,7 @@ const config = {
   testMatch: ['<rootDir>/test/**/*.test.ts'],
   coverageDirectory: '<rootDir>/coverage',
   transform: {
-    '^.+\\.tsx?$': [
+    '^.+\\.(ts|tsx|js|mjs)$': [
       'ts-jest',
       {
         tsconfig: '<rootDir>/tsconfig.test.json',
@@ -17,9 +17,13 @@ const config = {
   },
   moduleNameMapper: {
     ...base.moduleNameMapper,
+    '^@agam-space/(.*)$': '<rootDir>/../../packages/$1/src',
     '^src/(.*)$': '<rootDir>/src/$1',
     '^@/(.*)$': '<rootDir>/src/$1',
   },
+  // @noble/post-quantum is ESM-only and resolves through .pnpm in the workspace,
+  // so it must be transpiled rather than ignored like other node_modules.
+  transformIgnorePatterns: ['/node_modules/(?!(\\.pnpm/(@noble\\+|@noble/)|@noble))'],
 };
 
 module.exports = config;

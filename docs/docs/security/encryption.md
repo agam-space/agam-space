@@ -38,10 +38,22 @@ crypto.
 
 ### Device Keys
 
-**Algorithm:** X25519 (Curve25519 ECDH)
+**Algorithm:** X25519 (Curve25519 ECDH) + ML-KEM-768 (FIPS 203)
 
-- **Key size:** 256 bits (32 bytes)
-- **Purpose:** Device unlock key agreement
+- **Classic key size:** 256 bits (32 bytes)
+- **ML-KEM-768 ciphertext:** 1088 bytes
+- **Purpose:** Device unlock key agreement (hybrid seal)
+
+### Identity Signing
+
+**Algorithm:** Ed25519 + ML-DSA-65 (FIPS 204)
+
+- **Ed25519 signature:** 64 bytes (classic)
+- **ML-DSA-65 public key:** 1952 bytes
+- **ML-DSA-65 secret key:** 4032 bytes
+- **ML-DSA-65 signature:** 3309 bytes
+- **Purpose:** Signing critical operations (password change, identity
+  enrollment)
 
 ### File Encryption
 
@@ -57,12 +69,86 @@ crypto.
 **BLAKE3:**
 
 - **Output:** Variable (default 256 bits)
-- **Purpose:** File chunk checksums
+- **Purpose:** File chunk checksums, identity key derivation, hybrid seal key
+  derivation
 
 **SHA-256:**
 
 - **Output:** 256 bits
 - **Purpose:** Legacy compatibility
+
+## Post-Quantum Cryptography
+
+The symmetric layer (XChaCha20-Poly1305, Argon2id, BLAKE3, SHA-256) was already
+quantum-resistant. Asymmetric operations are now hybrid, combining a classic
+algorithm with a NIST post-quantum standard: **Ed25519 + ML-DSA-65** (FIPS 204)
+for identity signatures and **X25519 + ML-KEM-768** (FIPS 203) for device key
+wrapping. Both PQC algorithms come from `@noble/post-quantum` (ESM-only).
+
+### Hybrid Identity Signatures
+
+The identity seed is unchanged. A second derivation context,
+`agam-space-identity-sign-key-v2`, derives a 32-byte ML-DSA-65 seed from the
+same identity seed using libsodium `crypto_generichash`, and
+`ml_dsa65.keygen(seed)` produces the keypair. Derivation is deterministic: the
+same identity seed yields the same ML-DSA-65 keypair in every browser, with no
+user interaction.
+
+Both signatures cover the same challenge string as before:
+`<blake3(payload) base64>:<timestamp>`.
+
+**Verification rule:** if the account has no ML-DSA-65 public key stored, only
+the Ed25519 signature is verified (unchanged legacy behaviour). Once an account
+has an ML-DSA-65 public key, a valid ML-DSA-65 signature is **required** in
+addition to the Ed25519 signature. Classic keys are never retired, so rolling
+back to an older release still works.
+
+### Hybrid Device Key Wrapping
+
+Classic device unlock wraps the CMK with `crypto_box_seal` (anonymous X25519
+sealed box). The hybrid path uses envelope version 2:
+
+```
+c = ephemeralX25519PublicKey (32)
+  || mlkem768CipherText (1088)
+  || XChaCha20Poly1305Ciphertext
+n = 24-byte nonce
+v = 2
+```
+
+The wrapping key is derived from **both** shared secrets:
+
+```
+key = BLAKE3(ephemeralX25519SharedSecret || mlkem768SharedSecret
+             || "agam-space-hybrid-seal-v1", 32 bytes)
+```
+
+Recovering the CMK therefore requires **both** the X25519 and the ML-KEM-768
+private key. Breaking only one algorithm is insufficient.
+
+### Migration and Compatibility
+
+- The database change is additive and nullable:
+  `user_keys.identity_pq_public_key`, `trusted_devices.device_pq_public_key`,
+  `trusted_devices.encrypted_cmk_pq`. There is no backfill; `NULL` means "not
+  migrated yet".
+- On the next unlock, the existing client-side migration runner enrolls the
+  ML-DSA-65 identity key. It derives the key from the existing seed and signs
+  the enrollment with the **old Ed25519 key**, so the server trusts the upgrade
+  without any prior PQ key. The operation is idempotent and safe to re-run on
+  other browsers because the keys are deterministic.
+- New accounts are enrolled at setup time (the setup payload carries
+  `identityPqPublicKey`).
+- Trusted devices registered after the upgrade get a hybrid seal immediately.
+  Devices registered earlier are re-wrapped during their next trusted-device
+  unlock, because the ML-KEM secret key must be sealed with the key derived from
+  the WebAuthn ceremony (PRF output or stored device seed plus the server nonce,
+  which is released only after a successful assertion). That key does not exist
+  outside an unlock, so this is deliberately not a UI migration.
+- No opt-in, no setting, no `PQ_REQUIRED` flag, and no user choice.
+- **No user content is re-encrypted.** File data, folder keys, FEKs, the
+  recovery key and the password-wrapped CMK are symmetric and were already
+  quantum-safe.
 
 ## Key Hierarchy
 
@@ -89,9 +175,11 @@ flowchart TD
   subgraph Identity["Identity & Authentication"]
     IS["Identity Seed<br/>(random 32 bytes)<br/>encrypted with CMK"]
     IDK_ED["Ed25519 Keypair<br/>(derived from seed)<br/>for signing operations"]
+    IDK_PQ["ML-DSA-65 Keypair<br/>(derived from seed)<br/>hybrid post-quantum signing"]
     IDK_X["X25519 Keypair<br/>(derived from seed)<br/>for encryption/sharing"]
 
     IS --> IDK_ED
+    IS --> IDK_PQ
     IS --> IDK_X
   end
 
@@ -174,7 +262,7 @@ key means permanent data loss.
 
 ### Identity Keys
 
-User identity is represented by two derived keypairs for different purposes:
+User identity is represented by three derived keypairs for different purposes:
 
 **Identity Seed:**
 
@@ -184,44 +272,62 @@ User identity is represented by two derived keypairs for different purposes:
 
 **Derivation:**
 
-From the identity seed, two independent keypairs are derived using HKDF:
+From the identity seed, three independent keypairs are derived using libsodium
+`crypto_generichash` with distinct context strings:
 
 1. **Ed25519 Keypair (signKey)** - for signing critical operations
-   - HKDF(seed, "ed25519-key-context") → Ed25519 seed
+   - `crypto_generichash(32, seed, "agam-space-identity-sign-key-v1")` → Ed25519
+     seed
    - Private key: 64 bytes
    - Public key: 32 bytes
 
-2. **X25519 Keypair (encKey)** - for encryption and future sharing features
-   - HKDF(seed, "x25519-key-context") → X25519 seed
+2. **ML-DSA-65 Keypair (pqSignKey)** - hybrid post-quantum signing
+   - `crypto_generichash(32, seed, "agam-space-identity-sign-key-v2")` →
+     ML-DSA-65 seed
+   - `ml_dsa65.keygen(seed)` → keypair
+   - Secret key: 4032 bytes
+   - Public key: 1952 bytes
+   - Signature: 3309 bytes
+
+3. **X25519 Keypair (encKey)** - for encryption and future sharing features
+   - `crypto_generichash(32, seed, "agam-space-identity-enc-key-v1")` → X25519
+     seed
    - Private key: 32 bytes
    - Public key: 32 bytes
 
 **Usage:**
 
-- Sign challenge during password reset to prove ownership
-- Sign critical operations
+- Sign challenge during password reset to prove ownership (Ed25519 + ML-DSA-65)
+- Sign critical operations (Ed25519 + ML-DSA-65)
 - X25519 key for encrypting shared data (future)
 
 **Benefits:**
 
 - Random seed independent from CMK
-- Both keys derived deterministically from same seed
+- All keys derived deterministically from the same seed
 - CMK rotation doesn't affect identity
 - Can safely rotate CMK without changing identity
 
-```
-CMK → BLAKE3 ("agam-space-identity-key-v1") → Ed25519 seed → Keypair
-```
-
 **Storage:**
 
-- **Public key:** 32 bytes, stored on server (base64)
-- **Private key:** 32 bytes, derived on-demand from CMK (never stored)
-- Deterministic: Same CMK always produces same keypair
+- **Ed25519 public key:** 32 bytes, stored on server (base64)
+- **ML-DSA-65 public key:** 1952 bytes, stored on server in
+  `user_keys.identity_pq_public_key` (nullable until enrolled)
+- **Private keys:** derived on-demand from the identity seed (never stored)
 
-**Usage:** Proves CMK possession for critical operations (changing master
-password, etc). Client signs payload + timestamp with private key. Server
-verifies using public key. Time-bound challenges prevent replay attacks.
+**Verification:** the Ed25519 signature is always verified. If the account has
+an ML-DSA-65 public key, a valid ML-DSA-65 signature is required as well.
+Accounts without one keep the legacy Ed25519-only behaviour.
+
+**Usage:** Proves identity for critical operations (changing master password,
+etc). Client signs payload + timestamp with the private keys. Server verifies
+using the public keys. Time-bound challenges prevent replay attacks.
+
+**Legacy accounts:** identities created before the seed-based scheme derive a
+single Ed25519 keypair directly from the CMK:
+`CMK → BLAKE3 ("agam-space-identity-key-v1") → Ed25519 seed → Keypair`. The
+migration runner converts these to the seed-based identity (and enrolls the
+ML-DSA-65 key) on the next unlock.
 
 ### Folder Keys
 
@@ -480,6 +586,14 @@ All encrypted data uses a consistent envelope format with TLV
 }
 ```
 
+**Versions:**
+
+- **`v = 1`** - classic envelope. For device key wrapping this means an X25519
+  `crypto_box_seal` sealed box (see [CMK unlock](./cmk-unlock.md)).
+- **`v = 2`** - hybrid post-quantum envelope, used for device CMK wrapping. The
+  ciphertext field is prefixed with the hybrid seal header:
+  `ephemeralX25519PublicKey (32) || mlkem768CipherText (1088) || XChaCha20Poly1305Ciphertext`.
+
 ### TLV Structure
 
 Each field is encoded as Type-Length-Value:
@@ -524,6 +638,22 @@ separately.
 - Client-side malware → Can steal keys from memory
 - No plausible deniability (encrypted data obviously encrypted)
 - No protection after decryption (screencast, screenshots)
+
+### Post-Quantum Limitations
+
+- **WebAuthn device unlock still uses ES256 (ECDSA P-256)** inside the
+  authenticator. That is hardware/authenticator-bound and cannot be changed by
+  this project; it is tracked only.
+- **A stale browser tab** running pre-upgrade JavaScript signs classically only.
+  Once the account is enrolled, the server requires the ML-DSA-65 signature, so
+  the operation is rejected. The remedy is a page reload.
+- **Accounts and devices that never return** stay on classic crypto — identical
+  to the security before the post-quantum change.
+- **Identity encryption key (`identityEncPubKey`, X25519)** is not yet
+  ML-KEM-protected; it is unused until file sharing ships. Public shares have no
+  post-quantum support yet.
+- **TLS transport** post-quantum hybrid key exchange depends on the reverse
+  proxy's OpenSSL version; it is not controlled by this codebase.
 
 ## Further Reading
 

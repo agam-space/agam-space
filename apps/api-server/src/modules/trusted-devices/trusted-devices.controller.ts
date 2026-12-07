@@ -9,6 +9,7 @@ import {
   UnlockChallengeDto,
   UnlockResponseDto,
   RegisterChallengeRequestDto,
+  PqDeviceRewrapRequestDto,
 } from '@/modules/trusted-devices/dto/trusted-devices.dto';
 import { TrustedDevicesService } from '@/modules/trusted-devices/trusted-devices.service';
 import {
@@ -142,5 +143,29 @@ export class TrustedDevicesController {
       body.deviceName
     );
     return { deviceId, options };
+  }
+
+  @Post('/:deviceId/pq-rewrap')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Attach post-quantum key material to a trusted device',
+    description:
+      'Store the ML-KEM-768 device public key and the CMK sealed to it, signed with the identity keys.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Device post-quantum fields updated',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Trusted device not found',
+  })
+  async rewrapDevicePq(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('deviceId') deviceId: string,
+    @Body() body: PqDeviceRewrapRequestDto
+  ) {
+    await this.webAuthnService.rewrapDevicePq(user.id, deviceId, body);
+    return { success: true };
   }
 }

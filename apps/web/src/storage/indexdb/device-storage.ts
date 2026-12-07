@@ -9,6 +9,8 @@ export interface DeviceData {
   devicePublicKey: string;
   salt: string;
   prfEnabled?: boolean; // If true, uses PRF extension instead of stored seed
+  devicePqPublicKey?: string; // ML-KEM-768 device public key, base64 encoded
+  encryptedDevicePqPrivateKey?: string; // ML-KEM-768 device private key, encrypted with the device unlock key
 }
 
 export const idbDeviceStore = {

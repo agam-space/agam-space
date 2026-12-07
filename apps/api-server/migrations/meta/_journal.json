@@ -92,6 +92,13 @@
       "when": 1779464829920,
       "tag": "0012_add_updated_at_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796665779932,
+      "tag": "0013_huge_alex_wilder",
+      "breakpoints": true
     }
   ]
 }

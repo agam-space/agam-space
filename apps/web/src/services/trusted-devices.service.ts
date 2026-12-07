@@ -10,6 +10,8 @@ import {
   verifyUnlockAssertion,
   deriveKeyFromSecret,
   Argon2idVersion,
+  CmkManager,
+  rewrapDevicePq,
 } from '@agam-space/client';
 import {
   PublicKeyCredentialDescriptorJSON,
@@ -18,10 +20,21 @@ import {
   startAuthentication,
   startRegistration,
 } from '@simplewebauthn/browser';
-import { DeviceKeyManager, EncryptedEnvelopeCodec, fromBase64, toBase64 } from '@agam-space/core';
+import {
+  DeviceKeyManager,
+  EncryptedEnvelopeCodec,
+  fromBase64,
+  generateCmkChallenge,
+  IdentityKeyManager,
+  toBase64,
+  HybridSeal,
+} from '@agam-space/core';
+import { ml_kem768 } from '@noble/post-quantum/ml-kem.js';
 import { toast } from 'sonner';
-import { idbDeviceStore } from '@/storage/indexdb';
+import { idbDeviceStore, type DeviceData } from '@/storage/indexdb';
 import { randomBytes } from '@agam-space/core';
+import { useE2eeKeys } from '@/store/e2ee-keys.store';
+import { logger } from '@/lib/logger';
 
 export const TrustedDevicesService = {
   async fetchDevices() {
@@ -55,6 +68,9 @@ export const TrustedDevicesService = {
   }) {
     const { publicKey: devicePublicKey, privateKey: devicePrivateKey } =
       await DeviceKeyManager.generateDeviceKeyPair();
+
+    const mlkem = ml_kem768.keygen();
+    const devicePqPublicKey = toBase64(mlkem.publicKey);
 
     const serverNonce = randomBytes(32);
     const salt = randomBytes(16);
@@ -94,6 +110,9 @@ export const TrustedDevicesService = {
     const envelopePriv = await EncryptionRegistry.get().encrypt(devicePrivateKey, unlockKey);
     const encryptedDevicePrivateKey = EncryptedEnvelopeCodec.serializeToTLV(envelopePriv);
 
+    const envelopePqPriv = await EncryptionRegistry.get().encrypt(mlkem.secretKey, unlockKey);
+    const encryptedDevicePqPrivateKey = EncryptedEnvelopeCodec.serializeToTLV(envelopePqPriv);
+
     const cmk = await getCmk();
 
     const encryptedCMKBytes = await DeviceKeyManager.encryptWithDevicePublicKey(
@@ -101,6 +120,10 @@ export const TrustedDevicesService = {
       devicePublicKey
     );
     const encryptedCMK = toBase64(encryptedCMKBytes);
+
+    const encryptedCmkPq = EncryptedEnvelopeCodec.serialize(
+      await HybridSeal.hybridSeal(cmk, devicePublicKey, mlkem.publicKey)
+    );
 
     const payload = {
       credentialId: regResp.id,
@@ -110,6 +133,8 @@ export const TrustedDevicesService = {
       prfInput: prfEnabled ? toBase64(prfInputBytes) : undefined,
       unlockKey: toBase64(serverNonce),
       encryptedCMK,
+      devicePqPublicKey,
+      encryptedCmkPq,
       deviceName,
       challenge: challengeResp.options.challenge,
       deviceId: challengeResp.deviceId,
@@ -125,6 +150,8 @@ export const TrustedDevicesService = {
       devicePublicKey: toBase64(devicePublicKey),
       salt: toBase64(salt),
       prfEnabled,
+      devicePqPublicKey,
+      encryptedDevicePqPrivateKey: toBase64(encryptedDevicePqPrivateKey),
     });
 
     return {
@@ -163,11 +190,15 @@ export const TrustedDevicesService = {
     deviceId,
     encryptedCMK,
     devicePublicKey,
+    encryptedCmkPq,
+    devicePqPublicKey,
   }: {
     userId: string;
     deviceId: string;
     encryptedCMK: string;
     devicePublicKey: string;
+    encryptedCmkPq?: string | null;
+    devicePqPublicKey?: string | null;
   }) {
     const deviceData = await idbDeviceStore.getDeviceData(userId);
     if (!deviceData) {
@@ -265,11 +296,142 @@ export const TrustedDevicesService = {
       fullUnlockKey
     );
 
-    return await DeviceKeyManager.decryptWithDevicePrivateKey(
+    // Try the post-quantum path first when this device has PQ material. Any failure
+    // (missing material, corrupted data, version mismatch) falls through to classic.
+    if (
+      encryptedCmkPq &&
+      deviceData.encryptedDevicePqPrivateKey &&
+      deviceData.devicePqPublicKey &&
+      (!devicePqPublicKey || devicePqPublicKey === deviceData.devicePqPublicKey)
+    ) {
+      try {
+        const mlkemSecretKey = await EncryptionRegistry.get().decrypt(
+          EncryptedEnvelopeCodec.deserializeFromTLV(
+            fromBase64(deviceData.encryptedDevicePqPrivateKey)
+          ),
+          fullUnlockKey
+        );
+
+        const cmk = await HybridSeal.hybridOpen(
+          EncryptedEnvelopeCodec.deserialize(encryptedCmkPq),
+          devicePrivateKey,
+          mlkemSecretKey
+        );
+
+        logger.debug('[TrustedDevices]', 'Unlocked CMK via hybrid post-quantum seal');
+        return cmk;
+      } catch (err) {
+        logger.warn(
+          '[TrustedDevices]',
+          'Hybrid post-quantum unlock failed, falling back to classic',
+          err
+        );
+      }
+    }
+
+    const cmk = await DeviceKeyManager.decryptWithDevicePrivateKey(
       fromBase64(encryptedCMK),
       fromBase64(devicePublicKey),
       devicePrivateKey
     );
+
+    // Best-effort and deliberately not awaited: unlock must not wait on the extra
+    // key generation and network round-trip.
+    void this.upgradeDeviceToPq({
+      userId,
+      deviceId,
+      deviceData,
+      devicePublicKey,
+      devicePrivateKey,
+      fullUnlockKey,
+      cmk,
+      serverDevicePqPublicKey: devicePqPublicKey,
+    });
+
+    return cmk;
+  },
+
+  /**
+   * Best-effort upgrade of this device to post-quantum key wrapping.
+   *
+   * The ML-KEM secret key has to be sealed with the ceremony-derived unlock key,
+   * which only exists during an unlock, so the upgrade runs here rather than in a
+   * UI migration. Any failure is swallowed: unlock has already succeeded and must
+   * never be blocked by the upgrade.
+   */
+  async upgradeDeviceToPq({
+    userId,
+    deviceId,
+    deviceData,
+    devicePublicKey,
+    devicePrivateKey,
+    fullUnlockKey,
+    cmk,
+    serverDevicePqPublicKey,
+  }: {
+    userId: string;
+    deviceId: string;
+    deviceData: DeviceData;
+    devicePublicKey: string;
+    devicePrivateKey: Uint8Array;
+    fullUnlockKey: Uint8Array;
+    cmk: Uint8Array;
+    serverDevicePqPublicKey?: string | null;
+  }): Promise<void> {
+    // Skip only when the server and this browser hold the SAME PQ material. A
+    // partial or mismatched state (failed local write, raced re-wraps) re-runs
+    // instead of sticking with an unusable key.
+    const hasLocalPqKey = Boolean(
+      deviceData.encryptedDevicePqPrivateKey && deviceData.devicePqPublicKey
+    );
+    if (
+      serverDevicePqPublicKey &&
+      hasLocalPqKey &&
+      serverDevicePqPublicKey === deviceData.devicePqPublicKey
+    ) {
+      return;
+    }
+
+    try {
+      const e2eeKeys = useE2eeKeys.getState().e2eeKeys;
+      if (!e2eeKeys?.encIdentitySeed) {
+        return;
+      }
+
+      const identitySeed = await new CmkManager().decryptIdentitySeedWithCmk(
+        e2eeKeys.encIdentitySeed,
+        cmk
+      );
+      const identityKeys = await IdentityKeyManager.generateIdentityKeys(identitySeed);
+
+      const mlkem = ml_kem768.keygen();
+      const devicePqPublicKey = toBase64(mlkem.publicKey);
+      const encryptedCmkPq = EncryptedEnvelopeCodec.serialize(
+        await HybridSeal.hybridSeal(cmk, fromBase64(devicePublicKey), mlkem.publicKey)
+      );
+
+      const challengeData = await generateCmkChallenge(
+        { devicePqPublicKey, encryptedCmkPq },
+        identityKeys.signKey.privateKey,
+        undefined,
+        message => IdentityKeyManager.signPq(message, identityKeys.pqSignKey.privateKey)
+      );
+
+      await rewrapDevicePq(deviceId, { challengeData, devicePqPublicKey, encryptedCmkPq });
+
+      const envelopePqPriv = await EncryptionRegistry.get().encrypt(mlkem.secretKey, fullUnlockKey);
+      await idbDeviceStore.storeDeviceData(userId, {
+        ...deviceData,
+        devicePqPublicKey,
+        encryptedDevicePqPrivateKey: toBase64(
+          EncryptedEnvelopeCodec.serializeToTLV(envelopePqPriv)
+        ),
+      });
+
+      logger.debug('[TrustedDevices]', 'Device upgraded to post-quantum key wrapping');
+    } catch (err) {
+      logger.warn('[TrustedDevices]', 'Post-quantum device upgrade skipped', err);
+    }
   },
 
   async registerDeviceWithPassword({

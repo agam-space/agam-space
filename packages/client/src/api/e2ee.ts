@@ -4,6 +4,7 @@ import {
   UserKeysSchema,
   UserKeysSetup,
   MigrateIdentitySeedRequest,
+  EnrollPqIdentityRequest,
 } from '@agam-space/shared-types';
 import { ApiClientError } from './api-client';
 import { ClientRegistry } from '../registry/client.registry';
@@ -47,4 +48,12 @@ export async function migrateIdentitySeedApi(
       body: JSON.stringify(request),
     }
   );
+}
+
+export async function enrollPqIdentityApi(request: EnrollPqIdentityRequest): Promise<UserKeys> {
+  return ClientRegistry.getApiClient().fetchAndParse(`/v1/e2ee/keys/pq-enroll`, UserKeysSchema, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(request),
+  });
 }

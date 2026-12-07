@@ -1,5 +1,6 @@
 import {
   DeviceInfoArraySchema,
+  PqDeviceRewrapRequest,
   RegisterDeviceRequest,
   RegisterDeviceResponseSchema,
   RegisterChallengeResponseSchema,
@@ -28,6 +29,17 @@ export async function registerTrustedDevice(data: RegisterDeviceRequest) {
 export async function removeTrustedDevice(deviceId: string) {
   return ClientRegistry.getApiClient().fetchRaw(`/v1/devices/${deviceId}`, {
     method: 'DELETE',
+  });
+}
+
+export async function rewrapDevicePq(
+  deviceId: string,
+  request: PqDeviceRewrapRequest
+): Promise<void> {
+  await ClientRegistry.getApiClient().fetchRaw(`/v1/devices/${deviceId}/pq-rewrap`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(request),
   });
 }
 

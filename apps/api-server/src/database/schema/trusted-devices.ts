@@ -27,6 +27,10 @@ export const trustedDevices = pgTable(
 
     encryptedCMK: text('encrypted_cmk').notNull(),
 
+    // Post-quantum device key (ML-KEM-768) and CMK sealed to it
+    devicePqPublicKey: text('device_pq_public_key'),
+    encryptedCmkPq: text('encrypted_cmk_pq'),
+
     deviceName: text('device_name').notNull(),
 
     createdAt: timestamp('created_at').defaultNow().notNull(),

@@ -56,6 +56,13 @@ export const UserKeysSchema = z
       .regex(base64Regex)
       .describe('X25519 public key for encryption, base64 encoded')
       .nullable(),
+    identityPqPublicKey: z
+      .string()
+      .min(2600)
+      .max(2700)
+      .regex(base64Regex)
+      .describe('ML-DSA-65 identity signing public key, base64 encoded')
+      .nullable(),
     identityFingerprint: z
       .string()
       .regex(/^[a-z]+-[a-z]+-[a-z]+-[a-z]+$/)
@@ -73,6 +80,7 @@ export const UserKeysSetupSchema = UserKeysSchema.pick({
   identityPublicKey: true,
   encIdentitySeed: true,
   identityEncPubKey: true,
+  identityPqPublicKey: true,
 })
   .extend({
     encIdentitySeed: z
@@ -86,6 +94,14 @@ export const UserKeysSetupSchema = UserKeysSchema.pick({
       .max(70)
       .regex(base64Regex)
       .describe('X25519 public key for encryption, base64 encoded'),
+    identityPqPublicKey: z
+      .string()
+      .min(2600)
+      .max(2700)
+      .regex(base64Regex)
+      .describe('ML-DSA-65 identity signing public key, base64 encoded')
+      .nullable()
+      .optional(),
   })
   .strip();
 

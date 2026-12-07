@@ -1,5 +1,6 @@
 import {
   E2eeChallenge,
+  EnrollPqIdentityRequest,
   MigrateIdentitySeedRequest,
   ResetCmkPasswordRequest,
   ResetRecoveryKeyRequest,
@@ -51,6 +52,7 @@ export class E2eeKeysService {
         identityPublicKey: data.identityPublicKey,
         encIdentitySeed: data.encIdentitySeed,
         identityEncPubKey: data.identityEncPubKey,
+        identityPqPublicKey: data.identityPqPublicKey ?? null,
         identityFingerprint: fingerprint,
       })
       .returning();
@@ -125,6 +127,8 @@ export class E2eeKeysService {
       timestamp: data.challengeData.timestamp,
       publicKey: dbKeys.identityPublicKey,
       payload: allowedUpdates,
+      pqPublicKey: dbKeys.identityPqPublicKey,
+      pqSignature: data.challengeData.pqSignature,
     });
 
     const updatedUserKeys: UserKeysEntity = await this.db.transaction(async tx => {
@@ -185,6 +189,8 @@ export class E2eeKeysService {
         identityPublicKey: data.identityPublicKey,
         identityEncPubKey: data.identityEncPubKey,
       },
+      pqPublicKey: dbKeys.identityPqPublicKey,
+      pqSignature: data.challengeData.pqSignature,
     });
 
     // Generate fingerprint from new identity public key
@@ -231,6 +237,37 @@ export class E2eeKeysService {
 
     this.logger.log(`Identity seed migration completed successfully for user: ${userId}`);
     return this.toDto(migratedKeys);
+  }
+
+  async enrollPqIdentity(userId: string, data: EnrollPqIdentityRequest): Promise<UserKeys> {
+    this.logger.log(`Enrolling post-quantum identity key for user: ${userId}`);
+
+    const dbKeys = await this.findUserKeys(userId);
+    if (!dbKeys) {
+      throw new BadRequestException('User keys not found');
+    }
+
+    await this.challengeVerification.verifyChallengeAndSignature({
+      signature: data.challengeData.signature,
+      timestamp: data.challengeData.timestamp,
+      publicKey: dbKeys.identityPublicKey,
+      payload: { identityPqPublicKey: data.identityPqPublicKey },
+      pqPublicKey: dbKeys.identityPqPublicKey,
+      pqSignature: data.challengeData.pqSignature,
+    });
+
+    const [updatedKeys] = await this.db
+      .update(userKeys)
+      .set({ identityPqPublicKey: data.identityPqPublicKey })
+      .where(eq(userKeys.userId, userId))
+      .returning();
+
+    if (!updatedKeys) {
+      throw new BadRequestException('Failed to enroll post-quantum identity key');
+    }
+
+    this.logger.log(`Post-quantum identity key enrolled for user: ${userId}`);
+    return this.toDto(updatedKeys);
   }
 
   async toDto(userKeys: UserKeysEntity): Promise<UserKeys> {

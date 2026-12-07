@@ -69,7 +69,7 @@ access controls.
 - **Language**: TypeScript
 - **Styling**: Tailwind CSS with shadcn/ui components
 - **State Management**: Zustand
-- **Encryption**: WebCrypto API
+- **Encryption**: WebCrypto API + `@noble/post-quantum`
 
 ## Encryption Architecture
 
@@ -79,8 +79,10 @@ passwords.
 
 **Technical implementation:**
 
-- Client-side encryption using WebCrypto API
+- Client-side encryption using WebCrypto API and `@noble/post-quantum`
 - Server stores only encrypted blobs and wrapped keys
+- Hybrid post-quantum signatures (Ed25519 + ML-DSA-65) and device key wrapping
+  (X25519 + ML-KEM-768)
 - All sensitive metadata encrypted in database JSONB columns
 - No plaintext data ever transmitted or stored server-side
 
@@ -103,6 +105,8 @@ Cryptographic Master Key (CMK - random 32 bytes)
     │   │
     │   ├─► Ed25519 Keypair (signKey - for signing operations)
     │   │
+    │   ├─► ML-DSA-65 Keypair (pqSignKey - hybrid post-quantum signing)
+    │   │
     │   └─► X25519 Keypair (encKey - for encryption/sharing)
     │
     ├─► Folder Key (per folder, encrypted with CMK or parent key)
@@ -113,15 +117,24 @@ Cryptographic Master Key (CMK - random 32 bytes)
     │
     ├─► Recovery Key (optional, can decrypt CMK)
     │
-    └─► Device Keys (X25519 keypair for WebAuthn unlock)
+    └─► Device Keys (X25519 + ML-KEM-768 keypairs for WebAuthn unlock)
+            │
+            └─► CMK wrapped with hybrid seal v2 (classic seal retained)
 ```
 
 ### Encryption Primitives
 
 **Symmetric encryption**: XChaCha20-Poly1305  
 **Key derivation**: Argon2id  
-**Asymmetric crypto**: X25519 (device unlock, future sharing)  
-**Hashing**: SHA-256
+**Identity signing**: Ed25519 + ML-DSA-65 (hybrid, FIPS 204)  
+**Device key wrapping**: X25519 + ML-KEM-768 (hybrid, FIPS 203)  
+**Hashing**: BLAKE3, SHA-256  
+**PQC library**: `@noble/post-quantum` (ESM-only)
+
+Classic-only signatures and sealed boxes remain supported. ML-DSA-65 signatures
+are required only for accounts that have an enrolled ML-DSA-65 public key, and
+device unlock prefers the hybrid seal but always falls back to the classic
+X25519 sealed box.
 
 ### What Gets Encrypted
 
@@ -187,10 +200,11 @@ See [Security](./security/) for detailed security model and trade-offs.
 ```
 1. User registers device (Touch ID/Face ID/Windows Hello)
 2. WebAuthn generates device keypair
-3. CMK encrypted with device public key
-4. On subsequent logins: WebAuthn challenge
-5. Device private key decrypts CMK
-6. User unlocked without typing master password
+3. Device also gets an ML-KEM-768 keypair
+4. CMK wrapped with hybrid seal (X25519 + ML-KEM-768), classic seal kept alongside
+5. On subsequent logins: WebAuthn challenge
+6. Device private keys decrypt CMK (hybrid first, classic fallback)
+7. User unlocked without typing master password
 ```
 
 ## File Upload Flow

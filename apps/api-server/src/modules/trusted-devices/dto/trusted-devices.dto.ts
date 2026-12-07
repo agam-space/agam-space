@@ -1,5 +1,6 @@
 import {
   DeviceInfoSchema,
+  PqDeviceRewrapRequestSchema,
   RegisterDeviceRequestSchema,
   RegisterDeviceResponseSchema,
   RegisterChallengeRequestSchema,
@@ -20,3 +21,5 @@ export class RegisterDeviceResponseDto extends createZodDto(RegisterDeviceRespon
 export class RegisterChallengeResponseDto extends createZodDto(RegisterChallengeResponseSchema) {}
 export class UnlockResponseDto extends createZodDto(UnlockResponseSchema) {}
 export class UnlockChallengeResponseDto extends createZodDto(UnlockChallengeResponseSchema) {}
+
+export class PqDeviceRewrapRequestDto extends createZodDto(PqDeviceRewrapRequestSchema) {}

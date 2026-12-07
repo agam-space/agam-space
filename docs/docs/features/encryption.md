@@ -44,7 +44,12 @@ See [Trust Model](../security/trust-model) for how this protects your data.
 - **File encryption:** XChaCha20-Poly1305 (256-bit keys, authenticated
   encryption)
 - **Key derivation:** Argon2id (memory-hard, GPU-resistant)
-- **Device keys:** X25519 (elliptic curve Diffie-Hellman)
+- **Device keys:** X25519 + ML-KEM-768 (hybrid post-quantum key exchange)
+- **Identity signatures:** Ed25519 + ML-DSA-65 (hybrid post-quantum signing)
+
+These algorithms are hybrid: each combines a well-established classical
+primitive with its post-quantum counterpart, so data stays protected even
+against an attacker with a future quantum computer.
 
 ## Recovery key
 

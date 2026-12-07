@@ -93,6 +93,83 @@ exploited, your keys can be compromised.
 A determined malicious server operator can still bypass these protections, but
 they significantly raise the bar.
 
+## Post-Quantum Cryptography
+
+Quantum computers threaten the asymmetric algorithms (key exchange and
+signatures) used by essentially all current encrypted systems. Symmetric
+encryption is far less affected: XChaCha20 with 256-bit keys keeps roughly
+128-bit security against Grover's algorithm, and BLAKE3/SHA-256 hashing behaves
+the same way. Agam Space's symmetric layer - file chunks, folder keys, FEKs, the
+recovery key and the password-wrapped CMK - was already quantum-resistant.
+
+The asymmetric layer is now **hybrid**: each post-quantum algorithm is paired
+with a classic one, and both must be broken.
+
+**Hybrid identity signatures:** Ed25519 + ML-DSA-65 (FIPS 204). Both sign the
+same `<blake3(payload) base64>:<timestamp>` challenge. Once an account has an
+ML-DSA-65 public key stored, the server requires a valid ML-DSA-65 signature in
+addition to the Ed25519 one.
+
+**Hybrid device key wrapping:** X25519 + ML-KEM-768 (FIPS 203). The CMK is
+sealed in an envelope (version 2) whose key is derived from both shared secrets.
+Recovering the CMK requires both private keys.
+
+### Harvest-Now, Decrypt-Later
+
+An adversary can record encrypted data today and attempt to decrypt it years
+later with a quantum computer. What that attack can actually reach depends on
+which keys were asymmetric:
+
+- **File contents** are encrypted with symmetric keys only, so recorded
+  ciphertext is not decryptable later even by a quantum adversary.
+- **The sealed CMK envelope** is the real target. A recorded classic
+  `crypto_box_seal` envelope could be opened later by breaking X25519, which
+  would expose the CMK and therefore the files. With the hybrid envelope, the
+  attacker must also break ML-KEM-768.
+- **Signatures** recorded today must still be verifiable decades later, which is
+  why the signing layer is hybrid as well.
+
+The practical consequence: envelopes captured before a device migrated remain
+classic. Hybrid protection applies to envelopes created or re-wrapped after the
+upgrade, not retroactively to copies an attacker already holds.
+
+### What Post-Quantum Protection Covers
+
+- ✅ Identity signatures (Ed25519 + ML-DSA-65)
+- ✅ Device CMK wrapping (X25519 + ML-KEM-768, envelope v2)
+- ✅ All data at rest, which is symmetric (XChaCha20-Poly1305, BLAKE3)
+- ✅ Recovery key and password-wrapped CMK (symmetric)
+- ✅ Signature and wrapping operations fail when the post-quantum component is
+  invalid or missing, once the account is enrolled
+
+### What It Does Not Cover
+
+- ⚠️ **WebAuthn device unlock still uses ES256 (ECDSA P-256)** inside the
+  authenticator. That is hardware/authenticator-bound; this project cannot
+  change it. Tracked only.
+- ⚠️ **A stale browser tab** running pre-upgrade JavaScript signs classically
+  only. Once the account is enrolled, the server requires the ML-DSA-65
+  signature, so the operation is rejected. Reload the page.
+- ⚠️ **Users and devices that never return** stay on classic crypto - identical
+  to the security before this change. There is no forced cutover and classic
+  keys are never retired, so an older release still works.
+- ⚠️ **TLS transport** post-quantum hybrid key exchange depends on the reverse
+  proxy's OpenSSL version, not on this codebase.
+- ⚠️ **Identity encryption key** (`identityEncPubKey`, X25519) is not yet
+  ML-KEM-protected. It is unused until file sharing ships.
+- ⚠️ **Public shares** have no post-quantum support yet.
+
+### Rollout
+
+No opt-in, no setting, no `PQ_REQUIRED` flag, no user choice. Database columns
+are additive and nullable (`user_keys.identity_pq_public_key`,
+`trusted_devices.device_pq_public_key`, `trusted_devices.encrypted_cmk_pq`); no
+backfill is needed, and `NULL` means "not migrated yet". The existing
+client-side migration runner enrolls the ML-DSA-65 identity key on the next
+unlock, signing the enrollment with the old Ed25519 key. New accounts are
+enrolled at setup. Trusted devices are re-wrapped on their next unlock. No user
+content is re-encrypted.
+
 ## What This Means for You
 
 **If you self-host:**

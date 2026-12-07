@@ -32,6 +32,14 @@ class CryptoKeysWorker implements ICryptoKeyOperationsService {
     return this.cryptoService.getIdentitySignPubKey();
   }
 
+  async signWithIdentityPq(message: Uint8Array): Promise<Uint8Array> {
+    return this.cryptoService.signWithIdentityPq(message);
+  }
+
+  async getIdentityPqSignPubKey(): Promise<Uint8Array | null> {
+    return this.cryptoService.getIdentityPqSignPubKey();
+  }
+
   async encryptAndEncodeWithCmk(data: Uint8Array): Promise<string> {
     return this.cryptoService.encryptAndEncodeWithCmk(data);
   }
