@@ -16,7 +16,7 @@
     "@agam-space/core": "workspace:*",
     "@agam-space/shared-types": "workspace:*",
     "@monaco-editor/react": "^4.7.0",
-    "@noble/hashes": "^1.8.0",
+    "@noble/hashes": "^2.5.0",
     "@noble/post-quantum": "^0.7.1",
     "@radix-ui/react-alert-dialog": "^1.2.3",
     "@radix-ui/react-context-menu": "^2.4.3",

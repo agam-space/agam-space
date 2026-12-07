@@ -1,5 +1,5 @@
 import bs58 from 'bs58';
-import { bytesToHex, hexToBytes } from '@noble/hashes/utils';
+import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js';
 
 export function encodeBase58(data: Uint8Array): string {
   return bs58.encode(data);

@@ -1,4 +1,4 @@
-import { blake3 } from '@noble/hashes/blake3';
+import { blake3 } from '@noble/hashes/blake3.js';
 import { toHex } from '@agam-space/core';
 import type { RawFileMetadata, File as UserFile } from '@agam-space/shared-types';
 import { UploadManager, UploadManagerCallbacks } from '../../../src/files/upload/upload-manager';
@@ -85,7 +85,7 @@ class FakeWorkerPool implements UploadWorkerPool {
 function expectedFileChecksum(chunkCount: number): string {
   const hasher = blake3.create();
   for (let i = 0; i < chunkCount; i++) {
-    hasher.update(`checksum-${i}`);
+    hasher.update(new TextEncoder().encode(`checksum-${i}`));
   }
   return toHex(hasher.digest());
 }

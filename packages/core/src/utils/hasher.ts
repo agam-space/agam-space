@@ -1,5 +1,5 @@
-import { blake3 } from '@noble/hashes/blake3';
-import { bytesToHex } from '@noble/hashes/utils';
+import { blake3 } from '@noble/hashes/blake3.js';
+import { bytesToHex } from '@noble/hashes/utils.js';
 import { toBase64 } from './encoding';
 
 export function blake3Hash(input: string | Uint8Array, length = 32): Uint8Array {

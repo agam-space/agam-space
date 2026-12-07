@@ -17,11 +17,10 @@
   "dependencies": {
     "@agam-space/core": "workspace:*",
     "@agam-space/shared-types": "workspace:*",
-    "@noble/hashes": "^1.8.0",
+    "@noble/hashes": "^2.5.0",
     "libsodium-wrappers": "^0.8.4",
     "libsodium-wrappers-sumo": "^0.8.4",
     "lru-cache": "^11.5.4",
-    "sha256": "link:@noble/hashes/sha256",
     "ulid": "^3.0.2",
     "zod": "^4.6.7"
   },

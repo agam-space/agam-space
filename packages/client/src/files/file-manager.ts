@@ -2,8 +2,8 @@ import { EncryptionRegistry } from '../crypto/encryption-strategy';
 import { encryptEnvelope, encryptJsonEnvelope } from '../crypto/encryption';
 import { EncryptedEnvelopeCodec, randomBytes } from '@agam-space/core';
 
-import { blake3 } from '@noble/hashes/blake3';
-import { bytesToHex } from '@noble/hashes/utils';
+import { blake3 } from '@noble/hashes/blake3.js';
+import { bytesToHex } from '@noble/hashes/utils.js';
 import { UserFileMetadata } from '@agam-space/shared-types';
 import { getDecryptedFolderKey } from '../folders/folder-contents';
 import { hashFileName } from './file-operations';

@@ -7,7 +7,7 @@ import {
   uploadFileChunkApi,
 } from '../../api';
 import { FileManager } from '../file-manager';
-import { blake3 } from '@noble/hashes/blake3';
+import { blake3 } from '@noble/hashes/blake3.js';
 import { toHex } from '@agam-space/core';
 import { UploadWorkerPool } from './upload-worker-pool';
 import { MainThreadUploadWorkerPool } from './main-thread-upload-worker-pool';
@@ -237,7 +237,9 @@ export class UploadManager {
     // Compute file-level checksum from chunk checksums
     const fileHasher = blake3.create();
     for (const chunkChecksum of chunkChecksums) {
-      fileHasher.update(chunkChecksum);
+      // Noble Hashes v2 only accepts bytes; a string used to be UTF-8 encoded,
+      // so encode explicitly to keep file checksums identical.
+      fileHasher.update(new TextEncoder().encode(chunkChecksum));
     }
     return toHex(fileHasher.digest());
   }
