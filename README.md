@@ -239,6 +239,9 @@ Automated workflows:
 This is a personal project but contributions welcome. Open an issue first to
 discuss changes.
 
+AI-assisted contributions are welcome. See the
+[AI usage policy](./AI_POLICY.md).
+
 ## License
 
 [GNU AGPLv3](./LICENSE)
