@@ -20,7 +20,7 @@
     "@noble/hashes": "^1.8.0",
     "libsodium-wrappers": "^0.8.4",
     "libsodium-wrappers-sumo": "^0.8.4",
-    "lru-cache": "^11.5.1",
+    "lru-cache": "^11.5.4",
     "sha256": "link:@noble/hashes/sha256",
     "ulid": "^3.0.2",
     "zod": "^4.6.7"
@@ -31,8 +31,8 @@
     "@types/libsodium-wrappers-sumo": "^0.7.8",
     "@types/node": "^22.20.0",
     "jest": "^30.4.2",
-    "rimraf": "^6.1.3",
-    "ts-jest": "^29.4.11",
+    "rimraf": "^6.1.4",
+    "ts-jest": "^29.4.15",
     "typescript": "^6.0.3"
   }
 }
