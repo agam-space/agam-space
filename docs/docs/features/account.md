@@ -92,3 +92,13 @@ unlock works.
 
 Admin can manage users, set quotas, and enable/disable accounts. See
 [User Management](../configuration/user-management) for admin features.
+
+## Appearance
+
+Pick a color theme in **Settings → Appearance**.
+
+- **Default** - the original look
+- **Nebula** - neutral charcoal with amethyst and gold accents
+
+The choice is stored locally in your browser. Nebula affects dark mode; light
+mode keeps the default look.

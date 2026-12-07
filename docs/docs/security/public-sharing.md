@@ -61,6 +61,13 @@ Optional. Adds password to key derivation.
 - Folder share: requested item must be the folder or a descendant
 - Prevents access to files outside the share
 
+**Access limit & pause:**
+
+- Server enforces `maxAccess` (if set) — access is denied once the count is
+  reached
+- Pausing (`isActive = false`) immediately blocks all access
+- Both are enforced server-side, independent of the client
+
 ## Rate Limiting
 
 Per IP address:
@@ -87,7 +94,8 @@ Exceeds limit → 429 Too Many Requests
 - `serverShareKey`, `wrappedItemKey`, `salt`
 - Password hash (if protected)
 - Expiration timestamp
-- Access times (via tokens)
+- Access limit and pause state (metadata you set)
+- Access activity: access count, last access time, last IP address
 
 **Server cannot see:**
 

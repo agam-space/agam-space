@@ -10,6 +10,8 @@ account.
 3. Configure share options:
    - **Password protection** (optional) - Require a password to access
    - **Expiration** (optional) - When the share auto-expires
+   - **Access limit** (optional) - Maximum number of times the link can be
+     opened
 4. Click "Create Share"
 5. Copy the share URL
 
@@ -48,6 +50,15 @@ for security.
 - Share auto-deleted from server
 - You can see expiry time in Settings → Public Shares
 
+### Access Limit
+
+Limit how many times the share can be opened. Once the limit is reached, the
+link stops working until you remove or raise the limit.
+
+- Leave empty for unlimited access
+- Set a number to cap the number of opens
+- Useful when you want to share with a known number of people
+
 ## Accessing a Share
 
 Recipients open the share URL in their browser:
@@ -71,9 +82,12 @@ View and manage all shares in **Settings → Public Shares**.
 
 - Share ID (last part of URL)
 - Type (file or folder)
+- Status (active or paused)
+- Accesses (count vs. limit)
+- Last accessed (time and IP address)
 - Created date
 - Expiration time
-- Actions (revoke)
+- Actions (pause/resume, revoke)
 
 ### Revoking Shares
 
@@ -89,6 +103,15 @@ Use this if:
 - You shared the wrong file
 - URL leaked to wrong people
 - No longer want to share
+
+### Pausing a Share
+
+Pause temporarily disables the link without deleting it. The link stops working
+immediately while paused, and works again when you resume it.
+
+- Keeps all share settings (password, expiry, access limit)
+- Recipients see a "share not found" message while paused
+- Use it to temporarily revoke access without recreating the share
 
 ## Security Considerations
 

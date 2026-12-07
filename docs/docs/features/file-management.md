@@ -14,6 +14,7 @@ your browser before upload.
 - Parallel chunk encryption in browser
 - Real-time progress tracking
 - Drag-and-drop or file picker
+- Paste to upload (Ctrl/Cmd+V while the explorer is focused)
 - Multiple file selection
 
 Large files are split into chunks and encrypted in parallel - faster uploads,
@@ -46,6 +47,30 @@ unlimited depth.
 
 Folder names are encrypted just like file names - the server cannot see your
 folder structure.
+
+## Favorites
+
+Star files and folders to pin them to the Favorites page for quick access.
+
+- Star/unstar an item from the explorer
+- View all favorites in the sidebar under **Favorites**
+- Favorites are per-user and stored as encrypted metadata only
+
+## Recents
+
+The Recent page lists files you've recently opened, so you can jump back to them
+quickly.
+
+- View in the sidebar under **Recent**
+- Lists files by last access time
+
+## Filtering
+
+Filter the current folder by name using the search box in the explorer toolbar.
+
+- Filters the current view only (not a global search)
+- Matches are highlighted in the file list
+- Runs entirely client-side — the server never sees your query
 
 ## Preview
 
