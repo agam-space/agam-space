@@ -6,6 +6,7 @@ import {
   PublicShareExternalDetailsSchema,
   PublicShareKeysSchema,
   PublicShareResponseSchema,
+  UpdatePublicShareActiveSchema,
 } from '@agam-space/shared-types';
 
 export class CreatePublicShareDto extends createZodDto(CreatePublicShareSchema) {}
@@ -19,3 +20,5 @@ export class PublicShareKeysDto extends createZodDto(PublicShareKeysSchema) {}
 export class PublicShareResponseDto extends createZodDto(PublicShareResponseSchema) {}
 
 export class GetPublicShareKeyDetailsDto extends createZodDto(GetPublicShareKeyDetailsSchema) {}
+
+export class UpdatePublicShareActiveDto extends createZodDto(UpdatePublicShareActiveSchema) {}

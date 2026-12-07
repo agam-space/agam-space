@@ -73,6 +73,7 @@ export function PdfViewer({ data }: Props) {
         <Document
           file={memoFile}
           onLoadSuccess={({ numPages }) => setNumPages(numPages)}
+          suspense={false}
           loading='Loading PDF...'
           error='Failed to load PDF'
           className='flex flex-col items-center py-4'

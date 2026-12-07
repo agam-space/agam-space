@@ -5,4 +5,7 @@ export function applyThemeFromLocalStorage() {
   const shouldUseDark = stored === 'dark' || ((stored === 'system' || !stored) && prefersDark);
 
   document.documentElement.classList.toggle('dark', shouldUseDark);
+
+  const palette = localStorage.getItem('themePalette');
+  document.documentElement.dataset.theme = palette === 'nebula' ? 'nebula' : 'default';
 }

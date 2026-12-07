@@ -24,6 +24,9 @@ export * from './trusted-devices/trusted-devices.schema';
 // trash types
 export * from './trash/trash.schema';
 
+// favorites types
+export * from './favorites/favorite.schema';
+
 // quota types
 export * from './quota/quota.schema';
 export * from './quota/quota-admin.schema';

@@ -175,7 +175,13 @@ export function PublicSharePage({ shareId, clientKey }: PublicSharePageProps) {
       setState('ready');
       logger.debug('PublicSharePage', 'Share loaded successfully');
     } catch (err) {
-      logger.error('PublicSharePage', 'Error in loadShareContent', err);
+      // Expected client rejections (404/403/410) are surfaced in the UI by
+      // handleLoadError; only log them at debug level so they don't look like a crash.
+      if (err instanceof ApiClientError && err.status < 500) {
+        logger.debug('PublicSharePage', 'Share load rejected', err.message);
+      } else {
+        logger.error('PublicSharePage', 'Error in loadShareContent', err);
+      }
       if (pwd) {
         throw err;
       } else {

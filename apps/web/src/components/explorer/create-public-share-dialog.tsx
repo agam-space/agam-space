@@ -51,6 +51,7 @@ export function CreatePublicShareDialog({
   const [enableExpiry, setEnableExpiry] = useState(true); // Default to enabled
   const [duration, setDuration] = useState('2');
   const [durationUnit, setDurationUnit] = useState<DurationUnit>('days');
+  const [maxAccess, setMaxAccess] = useState('');
   const [shareUrl, setShareUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
@@ -62,6 +63,7 @@ export function CreatePublicShareDialog({
       setEnableExpiry(true);
       setDuration('2');
       setDurationUnit('days');
+      setMaxAccess('');
       setShareUrl(null);
       setCopied(false);
     }
@@ -89,12 +91,15 @@ export function CreatePublicShareDialog({
         ? getDecryptedFolderKey(itemId)
         : getDecryptedFileKeyById(itemId));
 
+      const parsedMaxAccess = maxAccess.trim() === '' ? null : parseInt(maxAccess, 10);
+
       const result = await PublicShareService.createShare(
         {
           itemId,
           itemType,
           password: enablePassword ? password : undefined,
           expiresAt: enableExpiry ? calculateExpiryDate() : undefined,
+          maxAccess: parsedMaxAccess,
         },
         itemKey
       );
@@ -122,7 +127,8 @@ export function CreatePublicShareDialog({
   const canCreate =
     !isCreating &&
     (!enablePassword || password.trim().length > 0) &&
-    (!enableExpiry || (parseInt(duration) > 0 && durationUnit));
+    (!enableExpiry || (parseInt(duration) > 0 && durationUnit)) &&
+    (maxAccess.trim() === '' || parseInt(maxAccess) >= 0);
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
@@ -197,6 +203,21 @@ export function CreatePublicShareDialog({
                   </Select>
                 </div>
               )}
+            </div>
+            {/* Access limit */}
+            <div className='space-y-3'>
+              <Label htmlFor='max-access'>Access limit</Label>
+              <Input
+                id='max-access'
+                type='number'
+                min='0'
+                placeholder='Unlimited'
+                value={maxAccess}
+                onChange={e => setMaxAccess(e.target.value)}
+              />
+              <p className='text-xs text-muted-foreground'>
+                Maximum number of times this link can be opened. Leave empty for unlimited.
+              </p>
             </div>
           </div>
         ) : (

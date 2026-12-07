@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { Folder, Share2, Trash2 } from 'lucide-react';
+import { Clock, Folder, Share2, Star, Trash2 } from 'lucide-react';
 import { StorageQuotaCard } from '@/components/explorer/storage-quota';
 import { ServerInfo } from '@/components/explorer/server-info';
 
@@ -27,6 +27,34 @@ export function ExplorerSidebarBase({ onNavigate }: ExplorerSidebarBaseProps) {
         >
           <Folder className='w-4 h-4' />
           <span>My Files</span>
+        </Link>
+
+        <Link
+          href='/recent'
+          onClick={onNavigate}
+          className={cn(
+            'flex items-center gap-2 px-3 py-2 rounded-md transition-colors',
+            pathname.startsWith('/recent')
+              ? 'bg-muted font-medium'
+              : 'hover:bg-muted text-muted-foreground'
+          )}
+        >
+          <Clock className='w-4 h-4' />
+          <span>Recent</span>
+        </Link>
+
+        <Link
+          href='/favorites'
+          onClick={onNavigate}
+          className={cn(
+            'flex items-center gap-2 px-3 py-2 rounded-md transition-colors',
+            pathname.startsWith('/favorites')
+              ? 'bg-muted font-medium'
+              : 'hover:bg-muted text-muted-foreground'
+          )}
+        >
+          <Star className='w-4 h-4' />
+          <span>Favorites</span>
         </Link>
 
         <Link

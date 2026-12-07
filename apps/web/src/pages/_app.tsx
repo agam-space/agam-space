@@ -25,8 +25,8 @@ const geistMono = Geist_Mono({
 
 const PUBLIC_ROUTES = ['/login', '/signup'];
 const PUBLIC_ROUTE_PREFIXES = ['/public/share'];
-export const SIDEBAR_ROUTES = ['/explorer', '/trash', '/public-shares'];
-const ROUTES_REQUIRING_UNLOCK = ['/explorer', '/trash', '/public-shares'];
+export const SIDEBAR_ROUTES = ['/explorer', '/trash', '/public-shares', '/favorites', '/recent'];
+const ROUTES_REQUIRING_UNLOCK = ['/explorer', '/trash', '/public-shares', '/favorites', '/recent'];
 
 export function matchPrefix(pathname: string, patterns: string[]) {
   return patterns.some(p => pathname.startsWith(p));

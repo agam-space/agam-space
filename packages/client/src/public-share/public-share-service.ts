@@ -1,4 +1,9 @@
-import { createPublicShareApi, listPublicSharesApi, revokePublicShareApi } from '../api';
+import {
+  createPublicShareApi,
+  listPublicSharesApi,
+  revokePublicShareApi,
+  setPublicShareActiveApi,
+} from '../api';
 import { PublicShareCrypto } from './public-share-crypto';
 import { CreatePublicShare } from '@agam-space/shared-types';
 
@@ -7,6 +12,7 @@ export interface CreatePublicShareOptions {
   itemType: 'folder' | 'file';
   password?: string;
   expiresAt?: Date;
+  maxAccess?: number | null;
 }
 
 export interface PublicShareResult {
@@ -20,7 +26,7 @@ export class PublicShareService {
     options: CreatePublicShareOptions,
     itemKey: Uint8Array
   ): Promise<PublicShareResult> {
-    const { itemId, itemType, password, expiresAt } = options;
+    const { itemId, itemType, password, expiresAt, maxAccess } = options;
     if (!itemKey) {
       throw new Error('Item key is required to create a public share');
     }
@@ -45,6 +51,7 @@ export class PublicShareService {
       salt,
       password,
       expiresAt: expiresAt?.toISOString(),
+      maxAccess: maxAccess ?? null,
     };
 
     const response = await createPublicShareApi(payload);
@@ -60,6 +67,10 @@ export class PublicShareService {
 
   static async revokeShare(shareId: string): Promise<void> {
     await revokePublicShareApi(shareId);
+  }
+
+  static async setActive(shareId: string, isActive: boolean): Promise<void> {
+    await setPublicShareActiveApi(shareId, isActive);
   }
 
   static async listShares() {

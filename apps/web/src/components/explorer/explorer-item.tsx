@@ -22,6 +22,7 @@ import {
   RotateCcw,
   X,
   Share2,
+  Star,
 } from 'lucide-react';
 import { ClientRegistry, ContentEntry, FileEntry, formatBytes } from '@agam-space/client';
 import { getFileIconV2 } from '@/lib/file-mime-icon';
@@ -31,6 +32,7 @@ import { useState } from 'react';
 import { RenameDialog } from '@/components/explorer/rename-dialog';
 import { CreatePublicShareDialog } from '@/components/explorer/create-public-share-dialog';
 import { useIsCoarsePointer } from '@/hooks/use-is-coarse-pointer';
+import { findHighlightRange } from '@/utils/filter-entries';
 
 type ExplorerItemProps = {
   entry: ContentEntry;
@@ -39,6 +41,8 @@ type ExplorerItemProps = {
   selected?: boolean;
   multiSelect?: boolean;
   isTrashView?: boolean;
+  /** Active filter text; the matched part of the name is highlighted. */
+  highlight?: string;
   /** True when at least one item in the list is currently selected. */
   hasSelection?: boolean;
   onClick?: (e: React.MouseEvent) => void;
@@ -54,6 +58,10 @@ type ExplorerItemProps = {
   onContextOpen?: () => void;
   onContextClose?: () => void;
   onRecomputeSize?: (entry: ContentEntry) => Promise<void> | void;
+  /** True when this item is in the user's favorites. */
+  isFavorite?: boolean;
+  /** Called when the user toggles the favorite star on this item. */
+  onToggleFavorite?: () => void;
 };
 
 export function ExplorerItem({
@@ -78,6 +86,9 @@ export function ExplorerItem({
   onContextOpen = () => {},
   onContextClose = () => {},
   onRecomputeSize = async () => {},
+  highlight,
+  isFavorite = false,
+  onToggleFavorite = () => {},
 }: ExplorerItemProps) {
   const router = useRouter();
   const contextMenuTriggerRef = useRef<HTMLDivElement>(null);
@@ -124,12 +135,27 @@ export function ExplorerItem({
   };
 
   const icon = entry.isFolder ? (
-    <Folder className={cn(view === 'grid' ? 'w-6 h-6' : 'w-5 h-5', 'text-yellow-500')} />
+    <Folder className={cn(view === 'grid' ? 'w-6 h-6' : 'w-5 h-5', 'text-brand')} />
   ) : (
     getFileIconV2(entry.mime, entry.name)
   );
 
   const fileSizeText = !entry.isFolder && entry.size ? formatBytes(entry.size) : null;
+
+  const renderName = () => {
+    const range = highlight ? findHighlightRange(entry.name, highlight) : null;
+    if (!range) return entry.name;
+
+    return (
+      <>
+        {entry.name.slice(0, range.start)}
+        <span className='bg-gold/25 rounded-sm px-0.5'>
+          {entry.name.slice(range.start, range.end)}
+        </span>
+        {entry.name.slice(range.end)}
+      </>
+    );
+  };
 
   const handleDownload = async () => {
     try {
@@ -157,13 +183,28 @@ export function ExplorerItem({
         className={cn(
           'select-none transition-all duration-150 cursor-pointer',
           view === 'grid'
-            ? 'relative flex flex-col items-center justify-center gap-2 h-[104px] p-4 border rounded-lg hover:shadow-sm'
+            ? 'group relative flex flex-col items-center justify-center gap-2 h-[104px] p-4 border rounded-lg hover:shadow-sm'
             : 'flex items-center h-9 px-4 text-sm',
-          selected
-            ? 'bg-primary/10 border border-primary text-primary'
-            : 'bg-muted/50 hover:bg-muted'
+          selected ? 'bg-brand/20' : 'bg-muted/50 hover:bg-muted'
         )}
       >
+        <button
+          className={cn(
+            'absolute top-1 left-1 p-1 rounded hover:bg-muted-foreground/20 transition-colors',
+            isFavorite
+              ? 'text-gold'
+              : 'text-muted-foreground opacity-0 group-hover:opacity-100 focus:opacity-100'
+          )}
+          onClick={e => {
+            e.preventDefault();
+            e.stopPropagation();
+            onToggleFavorite();
+          }}
+          aria-label={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+          title={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+        >
+          <Star className={cn('w-4 h-4', isFavorite && 'fill-current')} />
+        </button>
         <button
           className='absolute top-1 right-1 p-1 rounded hover:bg-muted-foreground/20 transition-colors'
           onClick={triggerContextMenu}
@@ -176,7 +217,7 @@ export function ExplorerItem({
           title={entry.name}
           className='truncate w-full text-center font-medium text-sm text-foreground'
         >
-          {entry.name}
+          {renderName()}
         </div>
         {!entry.isFolder && entry.size && (
           <span className='text-[10px] text-muted-foreground'>{formatBytes(entry.size)}</span>
@@ -185,10 +226,8 @@ export function ExplorerItem({
     ) : (
       <div
         className={cn(
-          'select-none transition-colors duration-100 cursor-pointer flex items-center h-12 px-4 pr-8 text-sm',
-          selected
-            ? 'bg-primary/10 border border-primary text-primary'
-            : 'bg-muted/50 hover:bg-muted'
+          'group select-none transition-colors duration-100 cursor-pointer flex items-center h-12 px-4 pr-8 text-sm',
+          selected ? 'bg-brand/20' : 'bg-muted/50 hover:bg-muted'
         )}
         onClick={handleTap}
       >
@@ -197,7 +236,7 @@ export function ExplorerItem({
 
         {/* column 2: name */}
         <div title={entry.name} className='flex-1 min-w-0 pl-2 truncate'>
-          {entry.name}
+          {renderName()}
         </div>
 
         {/* column 3: size */}
@@ -211,7 +250,24 @@ export function ExplorerItem({
         </div>
 
         {/* column 5: actions */}
-        <div className='w-12 sm:w-16 md:w-20 lg:w-24 flex justify-center'>
+        <div className='w-12 sm:w-16 md:w-20 lg:w-24 flex justify-center items-center gap-0.5'>
+          <button
+            className={cn(
+              'p-1 rounded hover:bg-muted-foreground/20 transition-colors',
+              isFavorite
+                ? 'text-gold'
+                : 'text-muted-foreground opacity-0 group-hover:opacity-100 focus:opacity-100'
+            )}
+            onClick={e => {
+              e.preventDefault();
+              e.stopPropagation();
+              onToggleFavorite();
+            }}
+            aria-label={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+            title={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+          >
+            <Star className={cn('w-4 h-4', isFavorite && 'fill-current')} />
+          </button>
           <button
             className='p-1 rounded hover:bg-muted-foreground/20 transition-colors'
             onClick={triggerContextMenu}
@@ -277,6 +333,10 @@ export function ExplorerItem({
               <ContextMenuItem onClick={() => setShowShareDialog(true)}>
                 <Share2 className='w-4 h-4 mr-2' />
                 Public Share
+              </ContextMenuItem>
+              <ContextMenuItem onClick={() => onToggleFavorite()}>
+                <Star className='w-4 h-4 mr-2' />
+                {isFavorite ? 'Remove from favorites' : 'Add to favorites'}
               </ContextMenuItem>
               <ContextMenuItem onClick={() => onMove(entry)}>
                 <FolderInput className='w-4 h-4 mr-2' />

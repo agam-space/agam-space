@@ -12,6 +12,8 @@ import {
   PublicShareExternalDetailsSchema,
   PublicShareContentResponse,
   PublicShareContentResponseSchema,
+  UpdatePublicShareActive,
+  UpdatePublicShareActiveSchema,
 } from '@agam-space/shared-types';
 import { ClientRegistry } from '../registry/client.registry';
 
@@ -37,6 +39,14 @@ export async function listPublicSharesApi(): Promise<PublicShareDetails[]> {
 export async function revokePublicShareApi(shareId: string): Promise<void> {
   await ClientRegistry.getApiClient().fetchRaw(`/v1/public-shares/${shareId}/revoke`, {
     method: 'POST',
+  });
+}
+
+export async function setPublicShareActiveApi(shareId: string, isActive: boolean): Promise<void> {
+  const body: UpdatePublicShareActive = { isActive };
+  await ClientRegistry.getApiClient().fetchRaw(`/v1/public-shares/${shareId}/active`, {
+    method: 'PATCH',
+    body: JSON.stringify(UpdatePublicShareActiveSchema.parse(body)),
   });
 }
 

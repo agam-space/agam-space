@@ -6,7 +6,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { and, eq, inArray, isNull, not, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, not, or, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 
 import { DATABASE_CONNECTION, type FileEntity, files, NewFile } from '@/database';
@@ -68,6 +68,15 @@ export class FilesService {
       .select()
       .from(files)
       .where(and(...baseConditions))) as FileEntity[];
+  }
+
+  async getRecentFiles(userId: string, limit: number = 50): Promise<FileEntity[]> {
+    return (await this.db
+      .select()
+      .from(files)
+      .where(and(eq(files.userId, userId), eq(files.status, FileStatus.ACTIVE)))
+      .orderBy(desc(files.updatedAt))
+      .limit(limit)) as FileEntity[];
   }
 
   async createFile(userId: string, data: CreateFile): Promise<FileDto> {

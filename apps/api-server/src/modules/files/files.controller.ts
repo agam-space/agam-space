@@ -31,7 +31,7 @@ import {
 import { FilesService } from './files.service';
 import { CompleteFileUploadDto, FileUploadStatusDto } from '@/modules/files/dto/upload.dto';
 import { AuthenticatedUser } from '@/modules/auth/dto/auth.dto';
-import { File, BatchCheckExistsResponse } from '@agam-space/shared-types';
+import { File, BatchCheckExistsResponse, FileSchema } from '@agam-space/shared-types';
 import { FileDto, RestoreItemDto } from '@/modules/folders/dto/folder-content.dto';
 
 @ApiBearerAuth()
@@ -66,6 +66,33 @@ export class FilesController {
     @Body() dto: CompleteFileUploadDto
   ): Promise<FileDto> {
     return this.filesService.markFileAsComplete(user.id, fileId, dto.checksum);
+  }
+
+  @Get('recent')
+  @ApiOperation({ summary: 'List recently modified files of the current user' })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    description: 'Maximum number of files to retrieve',
+    type: Number,
+    example: 50,
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Recent files retrieved successfully',
+    type: [FileDto],
+  })
+  async getRecentFiles(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query('limit') limit: number = 50
+  ): Promise<FileDto[]> {
+    const parsedLimit = Number(limit);
+    const clampedLimit = Number.isFinite(parsedLimit)
+      ? Math.min(Math.max(Math.trunc(parsedLimit), 1), 200)
+      : 50;
+
+    const recentFiles = await this.filesService.getRecentFiles(user.id, clampedLimit);
+    return recentFiles.map(file => FileSchema.parse(file));
   }
 
   @Get(':id')

@@ -17,6 +17,7 @@ import { TrustedDevicesModule } from '@/modules/trusted-devices/trusted-devices.
 import { ThrottlerModule } from '@nestjs/throttler';
 import { PublicShareModule } from './modules/public-share/public-share.module';
 import { InviteCodesModule } from './modules/invite-codes/invite-codes.module';
+import { FavoritesModule } from './modules/favorites/favorites.module';
 
 @Module({
   imports: [
@@ -51,6 +52,7 @@ import { InviteCodesModule } from './modules/invite-codes/invite-codes.module';
     TrustedDevicesModule,
     PublicShareModule,
     InviteCodesModule,
+    FavoritesModule,
   ],
   providers: [
     {

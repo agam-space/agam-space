@@ -105,3 +105,6 @@ apps/api-server/docker-compose.yaml
 
 # Implementation run logs
 .impl-runs/
+
+# Reference projects (cloned for feature research, not shipped)
+reference-projects/

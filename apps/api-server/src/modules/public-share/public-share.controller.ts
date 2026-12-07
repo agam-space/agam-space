@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Patch, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { PublicShareService } from './public-share.service';
 import { AuthRequired, CurrentUser } from '../auth/auth.decorator';
@@ -7,6 +7,7 @@ import {
   CreatePublicShareDto,
   PublicShareDetailsDto,
   PublicShareResponseDto,
+  UpdatePublicShareActiveDto,
 } from './dto/public-share.dto';
 
 @ApiTags('Public Share Management')
@@ -50,5 +51,17 @@ export class PublicShareController {
   @HttpCode(HttpStatus.NO_CONTENT)
   async revokeShare(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     await this.publicShareService.revokeShare(id, user.id);
+  }
+
+  @Patch(':id/active')
+  @ApiOperation({ summary: 'Enable or disable a public share' })
+  @ApiBody({ type: UpdatePublicShareActiveDto })
+  @ApiResponse({ status: 200, description: 'Public share active state updated successfully' })
+  async setActive(
+    @Param('id') id: string,
+    @Body() body: UpdatePublicShareActiveDto,
+    @CurrentUser() user: AuthenticatedUser
+  ): Promise<void> {
+    await this.publicShareService.setActive(id, user.id, body.isActive);
   }
 }

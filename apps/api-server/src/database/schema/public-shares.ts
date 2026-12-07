@@ -1,4 +1,4 @@
-import { index, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
+import { boolean, index, integer, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
 import { ulidColumn } from '@/database/utils/ulid';
 import { users } from '@/database/schema/users';
 import { InferSelectModel } from 'drizzle-orm';
@@ -33,6 +33,13 @@ export const publicShares = pgTable(
 
     // Optional expiry
     expiresAt: timestamp('expires_at'),
+
+    // Access control / stats (metadata only)
+    isActive: boolean('is_active').notNull().default(true),
+    maxAccess: integer('max_access'), // null = unlimited
+    accessCount: integer('access_count').notNull().default(0),
+    lastAccessedAt: timestamp('last_accessed_at'),
+    lastIp: text('last_ip'),
 
     // Audit timestamps
     createdAt: timestamp('created_at').defaultNow().notNull(),

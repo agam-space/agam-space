@@ -12,3 +12,4 @@ export * from './session';
 export * from './admin';
 export * from './public-share-api';
 export * from './invite-codes';
+export * from './favorites-api';

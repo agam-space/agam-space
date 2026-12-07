@@ -3,7 +3,7 @@ import { useAccessBootstrap } from '@/hooks/useAccessBootstrap';
 import { useRouter } from 'next/router';
 import { PageLoader } from '@/components/page-loader';
 
-const VALID_TABS = ['account', 'encryption', 'trusted-devices'];
+const VALID_TABS = ['account', 'encryption', 'appearance', 'trusted-devices'];
 
 export default function SettingsTabPage() {
   const router = useRouter();

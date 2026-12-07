@@ -280,7 +280,7 @@ export function PublicShareFolderExplorer({
                   className='group flex items-center gap-3 p-3 rounded-lg border bg-card hover:bg-accent transition-all text-left'
                 >
                   {entry.isFolder ? (
-                    <Folder className='w-8 h-8 text-yellow-500 flex-shrink-0 group-hover:scale-110 transition-transform' />
+                    <Folder className='w-8 h-8 text-brand flex-shrink-0 group-hover:scale-110 transition-transform' />
                   ) : (
                     getFileIconV2((entry as FileEntry).mime, entry.name)
                   )}

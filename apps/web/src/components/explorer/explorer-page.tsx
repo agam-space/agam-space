@@ -1,8 +1,18 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { ArrowRightLeft, Download, LayoutGrid, RefreshCw, SortAsc, Trash } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import {
+  ArrowRightLeft,
+  Download,
+  LayoutGrid,
+  RefreshCw,
+  Search,
+  SortAsc,
+  Trash,
+  X,
+} from 'lucide-react';
 import {
   ClientRegistry,
   ContentEntry,
@@ -17,6 +27,7 @@ import {
   trashFoldersApi,
 } from '@agam-space/client';
 import { EmptyFolder } from '@/components/empty-states/empty-folder';
+import { EmptySearchResults } from '@/components/empty-states/empty-search-results';
 import { NewFolderDialog } from '@/components/folder/new-folder-dialog';
 import { ExplorerItem } from '@/components/explorer/explorer-item';
 import { ExplorerSkeleton } from '@/components/explorer/explorer-skeleton';
@@ -39,13 +50,23 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { usePreferencesStore } from '@/store/preferences.store';
+import { favoriteKey, useFavoritesStore } from '@/store/favorites.store';
 import { logger } from '@/lib/logger';
+import { usePasteUpload } from '@/hooks/use-paste-upload';
+import { filterEntries } from '@/utils/filter-entries';
 import type { SortKey } from '@agam-space/client';
 
 function mapSortKey(uiSortKey: 'name' | 'size' | 'modified' | 'created'): SortKey {
   if (uiSortKey === 'modified') return 'date-modified';
   if (uiSortKey === 'created') return 'date-created';
   return uiSortKey;
+}
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 }
 
 type ExplorerState = {
@@ -68,6 +89,9 @@ export function ExplorerPage({ folderId }: { folderId: string }) {
   const [lastSelectedIndex, setLastSelectedIndex] = useState<number | null>(null);
   const [previewingFile, setPreviewingFile] = useState<FileEntry | null>(null);
 
+  const [filterText, setFilterText] = useState('');
+  const filterInputRef = useRef<HTMLInputElement>(null);
+
   const [moveDialogOpen, setMoveDialogOpen] = useState(false);
 
   // Tracks the most recently requested folder so async loads that resolve after
@@ -76,6 +100,18 @@ export function ExplorerPage({ folderId }: { folderId: string }) {
   latestFolderIdRef.current = folderId;
 
   const addUpload = useUploadStore(s => s.addUpload);
+
+  // Favorites: load the user's favorite ids once, keep the star states in sync.
+  const favoriteKeys = useFavoritesStore(s => s.keys);
+  const toggleFavorite = useFavoritesStore(s => s.toggle);
+  const loadFavorites = useFavoritesStore(s => s.load);
+
+  useEffect(() => {
+    loadFavorites();
+  }, [loadFavorites]);
+
+  // Pasting files anywhere in the explorer uploads them to this folder.
+  usePasteUpload(folderId);
 
   const explorerPrefs = usePreferencesStore(s => s.explorer);
   const setExplorerView = usePreferencesStore(s => s.setExplorerView);
@@ -210,6 +246,7 @@ export function ExplorerPage({ folderId }: { folderId: string }) {
     // content for the folder we've just navigated away from.
     setExplorerState(null);
     clearSelection();
+    setFilterText('');
 
     const folderKey = folderId ?? 'root';
     const hadPendingRefresh = useExplorerRefreshStore
@@ -243,6 +280,59 @@ export function ExplorerPage({ folderId }: { folderId: string }) {
 
   const { entries: contentEntries } = explorerState ?? {};
 
+  const filteredEntries = useMemo(
+    () => filterEntries(contentEntries ?? [], filterText),
+    [contentEntries, filterText]
+  );
+
+  const isFiltering = filterText.trim().length > 0;
+
+  // Drop selections that the filter just hid, so batch actions never touch
+  // entries the user can no longer see.
+  useEffect(() => {
+    if (!isFiltering) return;
+
+    const visibleIds = new Set(filteredEntries.map(entry => entry.id));
+    setSelectedIds(prev => {
+      const next = new Set([...prev].filter(id => visibleIds.has(id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [isFiltering, filteredEntries]);
+
+  // ⌘/Ctrl+F focuses the filter, Esc clears and blurs it, and ⌘/Ctrl+A selects
+  // only the entries currently visible under the filter.
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const isMeta = e.metaKey || e.ctrlKey;
+      const key = e.key.toLowerCase();
+
+      if (isMeta && key === 'f') {
+        // Don't steal the browser's find dialog from other text fields/dialogs.
+        if (isEditableTarget(e.target) && e.target !== filterInputRef.current) return;
+        e.preventDefault();
+        filterInputRef.current?.focus();
+        filterInputRef.current?.select();
+        return;
+      }
+
+      if (e.key === 'Escape' && document.activeElement === filterInputRef.current) {
+        e.preventDefault();
+        setFilterText('');
+        filterInputRef.current?.blur();
+        return;
+      }
+
+      if (isMeta && key === 'a' && !isEditableTarget(e.target) && filteredEntries.length > 0) {
+        e.preventDefault();
+        setSelectedIds(new Set(filteredEntries.map(entry => entry.id)));
+        setLastSelectedIndex(null);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [filteredEntries]);
+
   if (loading || !explorerState) {
     return <ExplorerSkeleton view={explorerPrefs.view} />;
   }
@@ -254,7 +344,7 @@ export function ExplorerPage({ folderId }: { folderId: string }) {
     if (isShift && lastSelectedIndex !== null) {
       const start = Math.min(lastSelectedIndex, index);
       const end = Math.max(lastSelectedIndex, index);
-      const idsToSelect = contentEntries?.slice(start, end + 1).map(entry => entry.id);
+      const idsToSelect = filteredEntries.slice(start, end + 1).map(entry => entry.id);
 
       setSelectedIds(prev => {
         const next = new Set(prev);
@@ -340,20 +430,55 @@ export function ExplorerPage({ folderId }: { folderId: string }) {
     clearSelection();
   };
 
+  const handleToggleFavorite = async (entry: ContentEntry) => {
+    const itemType: 'file' | 'folder' = entry.isFolder ? 'folder' : 'file';
+    try {
+      await toggleFavorite(itemType, entry.id);
+    } catch {
+      toast.error('Failed to update favorite');
+    }
+  };
+
   return (
     <FileDropZone onDropFiles={handleDroppedFiles}>
       <div className='flex flex-col h-full'>
         <ExplorerBreadcrumb currentFolderId={folderId} />
 
         {/* 🛠️ Action Bar */}
-        <div className='flex justify-between items-center px-4 py-2 border-b bg-background'>
+        <div className='flex flex-wrap justify-between items-center gap-2 px-4 py-2 border-b bg-background'>
           <div className='text-sm text-muted-foreground'>
             {selectedIds.size > 0
               ? `${selectedIds.size} selected`
-              : `${contentEntries?.length ?? 0} items`}
+              : isFiltering
+                ? `${filteredEntries.length} of ${contentEntries?.length ?? 0} items`
+                : `${contentEntries?.length ?? 0} items`}
           </div>
 
-          <div className='flex gap-2'>
+          <div className='flex items-center gap-2'>
+            <div className='relative'>
+              <Search className='absolute left-2 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none' />
+              <Input
+                ref={filterInputRef}
+                value={filterText}
+                onChange={e => setFilterText(e.target.value)}
+                placeholder='Filter'
+                aria-label='Filter items by name'
+                className='h-8 w-32 sm:w-56 pl-7 pr-7 text-sm'
+              />
+              {isFiltering && (
+                <button
+                  className='absolute right-1 top-1/2 -translate-y-1/2 p-1 rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-colors'
+                  onClick={() => {
+                    setFilterText('');
+                    filterInputRef.current?.focus();
+                  }}
+                  aria-label='Clear filter'
+                >
+                  <X className='w-3.5 h-3.5' />
+                </button>
+              )}
+            </div>
+
             {selectedIds.size > 0 ? (
               <>
                 {/* Selection-specific actions */}
@@ -558,14 +683,17 @@ export function ExplorerPage({ folderId }: { folderId: string }) {
         >
           {contentEntries?.length === 0 ? (
             <EmptyFolder parentId={folderId} onSuccessAction={refresh} />
+          ) : isFiltering && filteredEntries.length === 0 ? (
+            <EmptySearchResults query={filterText.trim()} onClear={() => setFilterText('')} />
           ) : explorerPrefs.view === 'grid' ? (
             <div className='p-4 space-y-2'>
               <div className='grid [grid-template-columns:repeat(auto-fill,minmax(200px,1fr))] gap-4'>
-                {contentEntries?.map((entry, index) => (
+                {filteredEntries.map((entry, index) => (
                   <ExplorerItem
                     key={entry.id}
                     entry={entry}
                     view='grid'
+                    highlight={filterText}
                     href={entry.isFolder ? `/explorer/${entry.id}` : undefined}
                     selected={selectedIds.has(entry.id)}
                     multiSelect
@@ -579,6 +707,10 @@ export function ExplorerPage({ folderId }: { folderId: string }) {
                       !entry.isFolder ? () => setPreviewingFile(entry as FileEntry) : undefined
                     }
                     onTrash={() => handleTrash(entry.id, entry.isFolder)}
+                    isFavorite={
+                      !!favoriteKeys[favoriteKey(entry.isFolder ? 'folder' : 'file', entry.id)]
+                    }
+                    onToggleFavorite={() => handleToggleFavorite(entry)}
                     onContextOpen={() => {
                       setSelectedIds(prev => new Set(prev).add(entry.id));
                     }}
@@ -673,11 +805,12 @@ export function ExplorerPage({ folderId }: { folderId: string }) {
 
               {/* list view items */}
               <div className='divide-y'>
-                {contentEntries?.map((entry, index) => (
+                {filteredEntries.map((entry, index) => (
                   <ExplorerItem
                     key={entry.id}
                     entry={entry}
                     view='list'
+                    highlight={filterText}
                     href={entry.isFolder ? `/explorer/${entry.id}` : undefined}
                     selected={selectedIds.has(entry.id)}
                     multiSelect
@@ -691,6 +824,10 @@ export function ExplorerPage({ folderId }: { folderId: string }) {
                       !entry.isFolder ? () => setPreviewingFile(entry as FileEntry) : undefined
                     }
                     onTrash={() => handleTrash(entry.id, entry.isFolder)}
+                    isFavorite={
+                      !!favoriteKeys[favoriteKey(entry.isFolder ? 'folder' : 'file', entry.id)]
+                    }
+                    onToggleFavorite={() => handleToggleFavorite(entry)}
                     onContextOpen={() => {
                       setSelectedIds(prev => new Set(prev).add(entry.id));
                     }}

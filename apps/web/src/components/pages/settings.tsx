@@ -1,6 +1,7 @@
 'use client';
 
 import { AccountSettingsSection } from '@/components/pages/settings/account';
+import { AppearanceSettingsSection } from '@/components/pages/settings/appearance';
 import TrustedDevicesPage from '@/components/pages/settings/devices';
 import { RecoveryKeyModal } from '@/components/settings/recovery-key-model';
 import { ResetPasswordModal } from '@/components/settings/reset-password-model';
@@ -11,17 +12,19 @@ import { SessionUnlockManager } from '@/services/session-unlock-manager';
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 
-const sections = ['Account', 'Encryption', 'Trusted Devices'];
+const sections = ['Account', 'Encryption', 'Appearance', 'Trusted Devices'];
 
 const tabToUrlMap = {
   Account: 'account',
   Encryption: 'encryption',
+  Appearance: 'appearance',
   'Trusted Devices': 'trusted-devices',
 };
 
 const urlToTabMap = {
   account: 'Account',
   encryption: 'Encryption',
+  appearance: 'Appearance',
   'trusted-devices': 'Trusted Devices',
 };
 
@@ -139,6 +142,8 @@ export default function SettingsPage({ initialTab }: SettingsPageProps) {
         )}
 
         {activeSection === 'Account' && <AccountSettingsSection />}
+
+        {activeSection === 'Appearance' && <AppearanceSettingsSection />}
 
         {activeSection === 'Trusted Devices' && <TrustedDevicesPage />}
       </div>

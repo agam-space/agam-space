@@ -39,6 +39,11 @@ export const PublicShareDetailsSchema = PublicShareSchema.pick({
   updatedAt: true,
 }).extend({
   requiredPassword: z.boolean().default(false),
+  isActive: z.boolean(),
+  maxAccess: z.number().int().min(0).nullable(),
+  accessCount: z.number().int().min(0),
+  lastAccessedAt: datetimeSchema.nullable(),
+  lastIp: z.string().nullable(),
 });
 
 export const PublicShareKeysSchema = PublicShareSchema.pick({
@@ -59,6 +64,11 @@ export const CreatePublicShareSchema = PublicShareSchema.pick({
   expiresAt: true,
 }).extend({
   password: z.string().min(4).max(100).optional(),
+  maxAccess: z.number().int().min(0).nullable().optional(),
+});
+
+export const UpdatePublicShareActiveSchema = z.object({
+  isActive: z.boolean(),
 });
 
 export const PublicShareResponseSchema = z.object({
@@ -76,3 +86,4 @@ export type GetPublicShareKeyDetails = z.infer<typeof GetPublicShareKeyDetailsSc
 export type PublicShareKeys = z.infer<typeof PublicShareKeysSchema>;
 export type PublicShareDetails = z.infer<typeof PublicShareDetailsSchema>;
 export type PublicShareExternalDetails = z.infer<typeof PublicShareExternalDetailsSchema>;
+export type UpdatePublicShareActive = z.infer<typeof UpdatePublicShareActiveSchema>;

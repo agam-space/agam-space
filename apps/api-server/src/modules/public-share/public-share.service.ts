@@ -79,6 +79,11 @@ export class PublicShareService {
       salt: data.salt,
       passwordHash: passwordHash,
       expiresAt: data.expiresAt ? new Date(data.expiresAt) : null,
+      isActive: true,
+      maxAccess: data.maxAccess ?? null,
+      accessCount: 0,
+      lastAccessedAt: null,
+      lastIp: null,
     };
 
     const [share] = await this.db
@@ -106,6 +111,8 @@ export class PublicShareService {
       });
       return null;
     }
+
+    if (!share.isActive) return null;
 
     return share;
   }
@@ -135,6 +142,44 @@ export class PublicShareService {
       .where(and(eq(publicShares.id, id), eq(publicShares.ownerId, ownerId)));
   }
 
+  async setActive(id: string, ownerId: string, isActive: boolean): Promise<void> {
+    const updated = await this.db
+      .update(publicShares)
+      .set({ isActive })
+      .where(and(eq(publicShares.id, id), eq(publicShares.ownerId, ownerId)))
+      .returning({ id: publicShares.id });
+
+    if (updated.length === 0) {
+      throw new NotFoundException('Share not found');
+    }
+  }
+
+  /**
+   * Atomically record an access attempt, incrementing the counter and updating
+   * the last-access metadata. Gated so a disabled, expired, or exhausted share
+   * never counts an access. Returns true iff the row was updated.
+   */
+  async consumeAccess(shareId: string, ip?: string): Promise<boolean> {
+    const updated = await this.db
+      .update(publicShares)
+      .set({
+        accessCount: sql`${publicShares.accessCount} + 1`,
+        lastAccessedAt: sql`NOW()`,
+        lastIp: ip ?? null,
+      })
+      .where(
+        and(
+          eq(publicShares.id, shareId),
+          eq(publicShares.isActive, true),
+          sql`(${publicShares.maxAccess} IS NULL OR ${publicShares.accessCount} < ${publicShares.maxAccess})`,
+          sql`(${publicShares.expiresAt} IS NULL OR ${publicShares.expiresAt} > NOW())`
+        )
+      )
+      .returning({ id: publicShares.id });
+
+    return updated.length > 0;
+  }
+
   async cleanupExpiredShares(): Promise<void> {
     await this.db.delete(publicShares).where(lt(publicShares.expiresAt, sql`NOW()`));
   }
@@ -154,7 +199,11 @@ export class PublicShareService {
     }
   }
 
-  async getShareKeyDetails(id: string, password?: string): Promise<PublicShareKeysDto> {
+  async getShareKeyDetails(
+    id: string,
+    password?: string,
+    ip?: string
+  ): Promise<PublicShareKeysDto> {
     const share = await this.getShareEntityById(id);
     if (!share) {
       throw new NotFoundException('Share not found');
@@ -169,6 +218,11 @@ export class PublicShareService {
       if (!isValid) {
         throw new ForbiddenException('Invalid password');
       }
+    }
+
+    const consumed = await this.consumeAccess(id, ip);
+    if (!consumed) {
+      throw new ForbiddenException('Share is disabled or its access limit has been reached');
     }
 
     const { accessToken, expiresAt } = await this.generateAccessToken(id);

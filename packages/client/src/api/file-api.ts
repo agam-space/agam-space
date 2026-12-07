@@ -43,6 +43,13 @@ export async function fetchFileByIdApi(fileId: string): Promise<File> {
   return ClientRegistry.getApiClient().fetchAndParse(`/v1/files/${fileId}`, FileSchema);
 }
 
+export async function fetchRecentFilesApi(limit: number = 50): Promise<File[]> {
+  return ClientRegistry.getApiClient().fetchAndParse(
+    `/v1/files/recent?limit=${limit}`,
+    FileSchema.array()
+  );
+}
+
 export async function trashFileApi(fileId: string) {
   return ClientRegistry.getApiClient().fetchRaw(`/v1/files/${fileId}/trash`, {
     method: 'PATCH',

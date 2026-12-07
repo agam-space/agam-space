@@ -8,6 +8,7 @@ import {
   Param,
   Post,
   Query,
+  Req,
   Res,
 } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
@@ -21,7 +22,7 @@ import {
 import { PublicShareContentResponseDto } from './dto/public-share-content.dto';
 import { ChunkIndexSchema, PublicShareExternalDetailsSchema } from '@agam-space/shared-types';
 import { PublicShareAccessRequired, ValidatedShareId } from './public-share-access.decorator';
-import type { FastifyReply } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import { sendChunkStream } from '@/common/helpers/response.utils';
 import { ZodValidationPipe } from 'nestjs-zod';
 
@@ -61,9 +62,10 @@ export class PublicShareAccessController {
   @HttpCode(HttpStatus.OK)
   async getShareKeys(
     @Param('id') id: string,
-    @Body() body: GetPublicShareKeyDetailsDto
+    @Body() body: GetPublicShareKeyDetailsDto,
+    @Req() request: FastifyRequest
   ): Promise<PublicShareKeysDto> {
-    return await this.publicShareService.getShareKeyDetails(id, body.password);
+    return await this.publicShareService.getShareKeyDetails(id, body.password, request.ip);
   }
 
   @Get(':id/content')
