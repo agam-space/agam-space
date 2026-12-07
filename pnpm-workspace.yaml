@@ -15,7 +15,7 @@ overrides:
   fast-uri@3: '^3.1.9'
   # web runtime / build
   dompurify: '^3.4.17'
-  postcss: '^8.5.31'
+  postcss: '^8.5.34'
   postcss-selector-parser@6: '^6.1.5'
   postcss-selector-parser@7: '^7.1.7'
   browserslist: '^4.29.4'
