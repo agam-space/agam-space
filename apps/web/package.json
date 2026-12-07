@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "predev": "node scripts/copy-pdf-worker.js",
-    "dev": "next dev --turbopack",
+    "dev": "next dev --webpack",
     "prebuild": "node scripts/copy-pdf-worker.js",
     "build": "next build --webpack",
     "prebuild:prod": "node scripts/copy-pdf-worker.js",

@@ -4,6 +4,7 @@ import { randomBytes } from 'crypto';
 const nextConfig: NextConfig = {
   output: 'export',
   trailingSlash: true,
+  agentRules: false,
   // @noble/post-quantum is ESM-only; core (CommonJS) requires it, so webpack must
   // bundle it rather than treat it as an external.
   experimental: {
