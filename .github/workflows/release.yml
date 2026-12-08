@@ -57,12 +57,12 @@ jobs:
           PREVIOUS_TAG=$(git describe --abbrev=0 --tags ${CURRENT_TAG}^ 2>/dev/null || echo "")
 
           if [ -z "$PREVIOUS_TAG" ]; then
-            # First release - get all commits excluding docs and web-verifier scopes
-            # Pattern: excludes any type(docs):, type(web-verifier):, docs(, web-verifier(
-            CHANGELOG=$(git log --pretty=format:"- %s (%h)" --no-merges | grep -v "^- [a-z]*([[:space:]]*docs[[:space:]]*)" | grep -v "^- [a-z]*([[:space:]]*web-verifier[[:space:]]*)" || true)
+            # First release - get all commits excluding docs scope
+            # Pattern: excludes any type(docs): or docs(
+            CHANGELOG=$(git log --pretty=format:"- %s (%h)" --no-merges | grep -v "^- [a-z]*([[:space:]]*docs[[:space:]]*)" || true)
           else
-            # Get commits since previous tag, excluding docs and web-verifier scopes
-            CHANGELOG=$(git log ${PREVIOUS_TAG}..${CURRENT_TAG} --pretty=format:"- %s (%h)" --no-merges | grep -v "^- [a-z]*([[:space:]]*docs[[:space:]]*)" | grep -v "^- [a-z]*([[:space:]]*web-verifier[[:space:]]*)" || true)
+            # Get commits since previous tag, excluding docs scope
+            CHANGELOG=$(git log ${PREVIOUS_TAG}..${CURRENT_TAG} --pretty=format:"- %s (%h)" --no-merges | grep -v "^- [a-z]*([[:space:]]*docs[[:space:]]*)" || true)
           fi
 
           # Fallback if no commits found

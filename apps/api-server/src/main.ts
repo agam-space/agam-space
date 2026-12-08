@@ -96,7 +96,7 @@ async function bootstrap() {
 
   app.setGlobalPrefix(configService.getApiPrefix());
 
-  setupStaticAssets(app, config);
+  setupStaticAssets(app);
 
   if (configService.isDocsEnabled()) {
     const swaggerConfig = new DocumentBuilder()

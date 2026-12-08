@@ -1,7 +1,0 @@
-{
-  "framework": "nextjs",
-  "buildCommand": "pnpm build",
-  "outputDirectory": ".next",
-  "installCommand": "pnpm install --ignore-workspace  --frozen-lockfile",
-  "routes": [{ "src": "/api/(.*)", "dest": "/api/$1" }]
-}

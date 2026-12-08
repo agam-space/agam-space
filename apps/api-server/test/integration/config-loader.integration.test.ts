@@ -37,7 +37,6 @@ describe('ConfigLoader Integration', () => {
     'SESSION_TIMEOUT',
     'ALLOW_NEW_SIGNUP',
     'DEFAULT_USER_STORAGE_QUOTA',
-    'ALLOW_CORS_FOR_INTEGRITY_VERIFICATION',
     'SSO_ISSUER',
     'SSO_CLIENT_ID',
     'SSO_CLIENT_SECRET',
@@ -157,12 +156,6 @@ describe('ConfigLoader Integration', () => {
       expect(config.account.defaultUserStorageQuota).toBe(10_000_000_000);
     });
 
-    it('should load default values for integrity verification configuration', () => {
-      const config = getConfigLoader().loadConfig();
-
-      expect(config.integrityVerification.allowCorsForVerification).toBe(true);
-    });
-
     it('should load default values for domain configuration', () => {
       const config = getConfigLoader().loadConfig();
 
@@ -237,8 +230,6 @@ describe('ConfigLoader Integration', () => {
       process.env.ALLOW_NEW_SIGNUP = 'false';
       process.env.DEFAULT_USER_STORAGE_QUOTA = '20000000000';
 
-      process.env.ALLOW_CORS_FOR_INTEGRITY_VERIFICATION = 'false';
-
       process.env.DOMAIN = 'example.com';
 
       process.env.WEBAUTHN_ORIGIN = 'https://example.com';
@@ -311,13 +302,6 @@ describe('ConfigLoader Integration', () => {
       expect(config.account.defaultUserStorageQuota).toBe(20_000_000_000);
     });
 
-    it('should load all integrity verification environment variables correctly', () => {
-      const loader = getConfigLoader();
-      const config = loader.loadConfig();
-
-      expect(config.integrityVerification.allowCorsForVerification).toBe(false);
-    });
-
     it('should load all domain environment variables correctly', () => {
       const loader = getConfigLoader();
       const config = loader.loadConfig();
@@ -386,9 +370,6 @@ describe('ConfigLoader Integration', () => {
         account: {
           allowNewSignup: false,
           defaultUserStorageQuota: 15_000_000_000,
-        },
-        integrityVerification: {
-          allowCorsForVerification: false,
         },
         webauthn: {
           origin: 'https://myapp.com',
@@ -672,7 +653,6 @@ describe('ConfigLoader Integration', () => {
         file: { maxFileSize: 1000000000 },
         security: { sessionTimeout: '7d' },
         account: { allowNewSignup: true },
-        integrityVerification: { allowCorsForVerification: true },
       };
 
       const result = loader.validateConfig(validConfig);
