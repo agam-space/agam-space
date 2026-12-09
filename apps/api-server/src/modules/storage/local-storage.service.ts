@@ -11,10 +11,15 @@ import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
 import { Blake3Hasher } from '@napi-rs/blake-hash';
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 
 import { AppConfigService } from '../../config/config.service';
-import { ChunkAlreadyExistsError, StorageHealth, StorageService } from './storage.abstract';
+import {
+  ChunkAlreadyExistsError,
+  StorageHealth,
+  StorageService,
+  ThumbnailTooLargeError,
+} from './storage.abstract';
 
 @Injectable()
 export class LocalStorageService extends StorageService {
@@ -125,6 +130,65 @@ export class LocalStorageService extends StorageService {
     }
   }
 
+  async readThumbnailStream(userId: string, fileId: string): Promise<Readable> {
+    const thumbnailPath = this.getThumbnailFilePath(userId, fileId);
+    if (!existsSync(thumbnailPath)) {
+      throw new NotFoundException(`Thumbnail not found: ${thumbnailPath}`);
+    }
+    return createReadStream(thumbnailPath);
+  }
+
+  async saveThumbnailStream(
+    userId: string,
+    fileId: string,
+    stream: Readable,
+    maxBytes: number
+  ): Promise<{ size: number; storagePath: string; checksum: string }> {
+    const fileDirPath = this.getFileDirectoryPath(userId, fileId);
+    this.ensureDirExists(fileDirPath);
+
+    const thumbnailPath = path.join(fileDirPath, 'thumbnail');
+    const tempPath = thumbnailPath + '.part';
+    const hasher = new Blake3Hasher();
+    let size = 0;
+
+    try {
+      await pipeline(
+        stream,
+        new Transform({
+          transform(chunk, _, cb) {
+            hasher.update(chunk);
+            size += chunk.length;
+
+            if (size > maxBytes) {
+              cb(new ThumbnailTooLargeError(maxBytes));
+              return;
+            }
+
+            cb(null, chunk);
+          },
+        }),
+        createWriteStream(tempPath)
+      );
+    } catch (e) {
+      rmSync(tempPath, { force: true });
+      throw e;
+    }
+
+    // Overwrite any existing thumbnail atomically.
+    await fsPromises.rename(tempPath, thumbnailPath);
+
+    return {
+      size,
+      storagePath: path.relative(this.filesDir, thumbnailPath),
+      checksum: hasher.digest('hex'),
+    };
+  }
+
+  async deleteThumbnail(userId: string, fileId: string): Promise<void> {
+    rmSync(this.getThumbnailFilePath(userId, fileId), { force: true });
+  }
+
   async healthCheck(): Promise<StorageHealth> {
     try {
       const testFile = path.join(this.filesDir, `.health-${Date.now()}`);
@@ -182,5 +246,9 @@ export class LocalStorageService extends StorageService {
 
   private getChunkFilePath(userId: string, fileId: string, chunkIndex: number): string {
     return path.join(this.getFileDirectoryPath(userId, fileId), `chunk-${chunkIndex}`);
+  }
+
+  private getThumbnailFilePath(userId: string, fileId: string): string {
+    return path.join(this.getFileDirectoryPath(userId, fileId), 'thumbnail');
   }
 }

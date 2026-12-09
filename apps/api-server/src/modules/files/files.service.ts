@@ -6,10 +6,10 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { and, desc, eq, inArray, isNull, not, or, sql } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, inArray, isNull, not, or, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 
-import { DATABASE_CONNECTION, type FileEntity, files, NewFile } from '@/database';
+import { DATABASE_CONNECTION, type FileEntity, fileThumbnails, files, NewFile } from '@/database';
 import { StorageService } from '../storage/storage.abstract';
 import { FileChunkService } from './file-chunk.service';
 import { FileUploadStatusDto } from '@/modules/files/dto/upload.dto';
@@ -65,15 +65,17 @@ export class FilesService {
     baseConditions.push(not(inArray(files.status, excludeStatuses)));
 
     return (await this.db
-      .select()
+      .select({ ...getTableColumns(files), thumbnailRevision: fileThumbnails.revision })
       .from(files)
+      .leftJoin(fileThumbnails, eq(fileThumbnails.fileId, files.id))
       .where(and(...baseConditions))) as FileEntity[];
   }
 
   async getRecentFiles(userId: string, limit: number = 50): Promise<FileEntity[]> {
     return (await this.db
-      .select()
+      .select({ ...getTableColumns(files), thumbnailRevision: fileThumbnails.revision })
       .from(files)
+      .leftJoin(fileThumbnails, eq(fileThumbnails.fileId, files.id))
       .where(and(eq(files.userId, userId), eq(files.status, FileStatus.ACTIVE)))
       .orderBy(desc(files.updatedAt))
       .limit(limit)) as FileEntity[];
@@ -256,8 +258,9 @@ export class FilesService {
     }
 
     const [file] = await this.db
-      .select()
+      .select({ ...getTableColumns(files), thumbnailRevision: fileThumbnails.revision })
       .from(files)
+      .leftJoin(fileThumbnails, eq(fileThumbnails.fileId, files.id))
       .where(and(...conditions))
       .limit(1);
 

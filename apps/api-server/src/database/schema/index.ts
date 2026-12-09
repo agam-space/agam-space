@@ -1,4 +1,5 @@
 export * from './favorites';
+export * from './file-thumbnails';
 export * from './files';
 export * from './folders';
 export * from './invite-codes';

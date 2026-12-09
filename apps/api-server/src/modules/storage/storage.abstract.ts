@@ -12,6 +12,14 @@ export class ChunkAlreadyExistsError extends Error {
   }
 }
 
+/** Thrown when a thumbnail stream exceeds the allowed ciphertext size. */
+export class ThumbnailTooLargeError extends Error {
+  constructor(maxBytes: number) {
+    super(`Thumbnail exceeds maximum size of ${maxBytes} bytes`);
+    this.name = 'ThumbnailTooLargeError';
+  }
+}
+
 export interface StorageHealth {
   healthy: boolean;
   message?: string;
@@ -33,6 +41,14 @@ export abstract class StorageService {
   ): Promise<{ size: number; chunkFilePath: string }>;
   /** Best-effort delete of a single chunk — used to clean up orphaned chunk data. */
   abstract deleteChunk(fileDirPath: string, chunkIndex: number): Promise<void>;
+  abstract readThumbnailStream(userId: string, fileId: string): Promise<Readable>;
+  abstract saveThumbnailStream(
+    userId: string,
+    fileId: string,
+    stream: Readable,
+    maxBytes: number
+  ): Promise<{ size: number; storagePath: string; checksum: string }>;
+  abstract deleteThumbnail(userId: string, fileId: string): Promise<void>;
   abstract getRelativeChunkPath(userId: string, fileId: string, chunkIndex: number): string;
   abstract getAbsolutePath(relativePath: string): string;
   abstract getFilesDir(): string;

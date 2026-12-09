@@ -59,6 +59,7 @@ export class FileChunksController {
   }
 
   @Get('/:chunkIndex')
+  @Throttle({ default: { limit: 600, ttl: 60_000 } })
   @ApiOperation({ summary: 'Download chunk with index' })
   @ApiResponse({ status: 200, description: 'Raw encrypted chunk' })
   async downloadFileChunk(

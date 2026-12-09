@@ -24,7 +24,12 @@ import {
 } from '@nestjs/common';
 
 import { AppConfigService } from '../../config/config.service';
-import { ChunkAlreadyExistsError, StorageHealth, StorageService } from './storage.abstract';
+import {
+  ChunkAlreadyExistsError,
+  StorageHealth,
+  StorageService,
+  ThumbnailTooLargeError,
+} from './storage.abstract';
 
 const BUCKET_CHECK_TIMEOUT_MS = 8000;
 
@@ -218,6 +223,67 @@ export class S3StorageService extends StorageService implements OnModuleInit {
     await this.s3.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
   }
 
+  async readThumbnailStream(userId: string, fileId: string): Promise<Readable> {
+    const key = this.getThumbnailKey(userId, fileId);
+    try {
+      const response = await this.s3.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
+      return response.Body as Readable;
+    } catch (e) {
+      this.mapS3Error(e, key, 'Thumbnail');
+    }
+  }
+
+  async saveThumbnailStream(
+    userId: string,
+    fileId: string,
+    stream: Readable,
+    maxBytes: number
+  ): Promise<{ size: number; storagePath: string; checksum: string }> {
+    const key = this.getThumbnailKey(userId, fileId);
+    const hasher = new Blake3Hasher();
+    let size = 0;
+
+    const passThrough = new PassThrough();
+
+    const hashingTransform = new Transform({
+      transform(chunk, _, cb) {
+        hasher.update(chunk);
+        size += chunk.length;
+        if (size > maxBytes) {
+          return cb(new ThumbnailTooLargeError(maxBytes));
+        }
+        cb(null, chunk);
+      },
+    });
+
+    const upload = new Upload({
+      client: this.s3,
+      params: {
+        Bucket: this.bucket,
+        Key: key,
+        Body: passThrough,
+        ContentType: 'application/octet-stream',
+      },
+      queueSize: 1,
+      partSize: 8 * 1024 * 1024,
+      leavePartsOnError: false,
+    });
+
+    try {
+      await Promise.all([pipeline(stream, hashingTransform, passThrough), upload.done()]);
+    } catch (e) {
+      await upload.abort().catch(() => {});
+      throw e;
+    }
+
+    return { size, storagePath: key, checksum: hasher.digest('hex') };
+  }
+
+  async deleteThumbnail(userId: string, fileId: string): Promise<void> {
+    const key = this.getThumbnailKey(userId, fileId);
+    await this.s3.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
+  }
+
   getRelativeChunkPath(userId: string, fileId: string, chunkIndex: number): string {
     return `u-${userId}/${this.getFileShardPath(fileId)}/chunk-${chunkIndex}`;
   }
@@ -229,6 +295,10 @@ export class S3StorageService extends StorageService implements OnModuleInit {
 
   getFilesDir(): string {
     return this.bucket;
+  }
+
+  private getThumbnailKey(userId: string, fileId: string): string {
+    return `u-${userId}/${this.getFileShardPath(fileId)}/thumbnail`;
   }
 
   private async deleteObjectsByPrefix(prefix: string): Promise<void> {
@@ -274,9 +344,9 @@ export class S3StorageService extends StorageService implements OnModuleInit {
     return e instanceof S3ServiceException && e.$metadata.httpStatusCode === 404;
   }
 
-  private mapS3Error(e: unknown, key: string): never {
+  private mapS3Error(e: unknown, key: string, label = 'Chunk'): never {
     if (this.isNotFoundError(e)) {
-      throw new NotFoundException(`Chunk not found: ${key}`);
+      throw new NotFoundException(`${label} not found: ${key}`);
     }
     if (e instanceof S3ServiceException) {
       this.logger.error(`S3 error for key ${key}: ${e.message}`);

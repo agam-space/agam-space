@@ -58,6 +58,7 @@ async function bootstrap() {
         scriptSrc: ["'self'", "'unsafe-inline'", "'wasm-unsafe-eval'", 'https://cdn.jsdelivr.net'],
         styleSrc: ["'self'", "'unsafe-inline'", 'https://cdn.jsdelivr.net'],
         imgSrc: ["'self'", 'data:', 'blob:'],
+        mediaSrc: ["'self'", 'blob:'],
         fontSrc: ["'self'", 'data:'],
         connectSrc: ["'self'", 'https://cdn.jsdelivr.net'],
         workerSrc: ["'self'", 'blob:', 'https://cdn.jsdelivr.net'],

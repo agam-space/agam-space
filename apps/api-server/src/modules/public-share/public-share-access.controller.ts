@@ -23,7 +23,7 @@ import { PublicShareContentResponseDto } from './dto/public-share-content.dto';
 import { ChunkIndexSchema, PublicShareExternalDetailsSchema } from '@agam-space/shared-types';
 import { PublicShareAccessRequired, ValidatedShareId } from './public-share-access.decorator';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { sendChunkStream } from '@/common/helpers/response.utils';
+import { sendChunkStream, sendThumbnailStream } from '@/common/helpers/response.utils';
 import { ZodValidationPipe } from 'nestjs-zod';
 
 /**
@@ -86,7 +86,7 @@ export class PublicShareAccessController {
   }
 
   @Get(':id/files/:fileId/chunks/:chunkIndex')
-  @Throttle({ default: { limit: 100, ttl: 60_000 } })
+  @Throttle({ default: { limit: 600, ttl: 60_000 } })
   @PublicShareAccessRequired()
   @ApiOperation({ summary: 'Download chunk with index' })
   @ApiResponse({ status: 200, description: 'Raw encrypted chunk' })
@@ -103,5 +103,25 @@ export class PublicShareAccessController {
     );
 
     await sendChunkStream(response, stream, chunk);
+  }
+
+  @Get(':id/files/:fileId/thumbnail')
+  @Throttle({ default: { limit: 600, ttl: 60_000 } })
+  @PublicShareAccessRequired()
+  @ApiOperation({ summary: 'Download an encrypted thumbnail' })
+  @ApiResponse({ status: 200, description: 'Raw encrypted thumbnail' })
+  async getFileThumbnail(
+    @ValidatedShareId() shareId: string,
+    @Param('fileId') fileId: string,
+    @Query('v') version: string | undefined,
+    @Res() response: FastifyReply
+  ): Promise<void> {
+    const { stream, thumbnail } = await this.publicShareService.getFileThumbnail(
+      shareId,
+      fileId,
+      version
+    );
+
+    await sendThumbnailStream(response, stream, thumbnail);
   }
 }

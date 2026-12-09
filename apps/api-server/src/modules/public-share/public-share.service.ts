@@ -33,6 +33,7 @@ import {
 import { PasswordService } from '@/modules/auth/services/password.service';
 import { randomBytes, randomString } from '@agam-space/core';
 import { FileChunkService } from '@/modules/files/file-chunk.service';
+import { ThumbnailsService } from '@/modules/files/thumbnails/thumbnails.service';
 
 @Injectable()
 export class PublicShareService {
@@ -47,6 +48,8 @@ export class PublicShareService {
     private readonly filesService: FilesService,
     @Inject(forwardRef(() => FileChunkService))
     private readonly fileChunkService: FileChunkService,
+    @Inject(forwardRef(() => ThumbnailsService))
+    private readonly thumbnailsService: ThumbnailsService,
     private readonly passwordService: PasswordService,
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache
   ) {}
@@ -403,6 +406,26 @@ export class PublicShareService {
     await this.validateItemBelongsToShare(share, fileId);
 
     return await this.fileChunkService.readChunkStream(share.ownerId, fileId, chunkIndex);
+  }
+
+  async getFileThumbnail(shareId: string, fileId: string, version?: string) {
+    const share = await this.getShareEntityById(shareId);
+    if (!share) {
+      throw new NotFoundException('Share not found');
+    }
+
+    const file = await this.filesService.getFileEntity(share.ownerId, fileId, {
+      status: FileStatus.ACTIVE,
+    });
+
+    if (!file) {
+      throw new NotFoundException('File not found');
+    }
+
+    // Validate file belongs to share
+    await this.validateItemBelongsToShare(share, fileId);
+
+    return await this.thumbnailsService.readThumbnail(share.ownerId, fileId, version);
   }
 
   async toDto(userKeys: PublicShareEntity): Promise<PublicShareDetailsDto> {
