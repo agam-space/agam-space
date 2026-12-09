@@ -1,8 +1,8 @@
-import { RawFileMetadata } from '@agam-space/shared-types';
+import { UserFileMetadata } from '@agam-space/shared-types';
 
 export interface AbstractFileReader {
   readonly size: number;
-  getMetadata(): RawFileMetadata;
+  getMetadata(): UserFileMetadata;
   getChunkCount(chunkSize: number): number;
   readChunk(start: number, end: number): Promise<Uint8Array>;
   readFileInChunks(

@@ -146,8 +146,10 @@ export class PublicShareContentManager {
           size: encryptedFile.approxSize,
           isFolder: false,
           chunkCount: encryptedFile.chunkCount,
+          thumbnailRevision: encryptedFile.thumbnailRevision ?? null,
           createdAt: new Date(encryptedFile.createdAt),
           updatedAt: new Date(encryptedFile.updatedAt),
+          metadata,
         };
         decryptedItems.push(fileEntry);
       }
@@ -199,8 +201,10 @@ export class PublicShareContentManager {
         size: file.approxSize,
         isFolder: false,
         chunkCount: file.chunkCount,
+        thumbnailRevision: file.thumbnailRevision ?? null,
         createdAt: new Date(file.createdAt),
         updatedAt: new Date(file.updatedAt),
+        metadata,
       };
     } catch (err) {
       throw new Error(`Failed to decrypt public shared file`, { cause: err });

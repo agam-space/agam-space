@@ -3,6 +3,7 @@ export * from './auth';
 export * from './users';
 export * from './folders-api';
 export * from './file-api';
+export * from './thumbnail-api';
 export * from './e2ee';
 export * from './trash-api';
 export * from './server';

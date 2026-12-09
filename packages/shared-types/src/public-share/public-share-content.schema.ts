@@ -21,6 +21,7 @@ export const PublicSharedFileSchema = FileSchema.pick({
   createdAt: true,
   updatedAt: true,
   chunkCount: true,
+  thumbnailRevision: true,
 });
 
 export const PublicShareContentResponseSchema = z.object({

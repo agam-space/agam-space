@@ -1,6 +1,7 @@
 export * from './file-manager';
 export * from './download';
 export * from './file-decrypt';
+export * from './thumbnail';
 export * from './write-file-to-blob';
 export * from './file-operations';
 export * from './preview-cache';

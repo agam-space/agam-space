@@ -28,6 +28,7 @@ export async function decryptFile(file: File): Promise<FileEntry> {
     size: file.approxSize,
     isFolder: false,
     chunkCount: file.chunkCount,
+    thumbnailRevision: file.thumbnailRevision ?? null,
     createdAt: new Date(file.createdAt),
     updatedAt: new Date(file.updatedAt),
     metadata: metadata,

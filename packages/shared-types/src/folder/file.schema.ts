@@ -24,6 +24,7 @@ export const FileSchema = z.object({
     .regex(BASE64_REGEX, 'Invalid base64 encoded metadata'),
   chunkCount: z.number().int().nonnegative(),
   approxSize: bigintSchema,
+  thumbnailRevision: z.number().int().nonnegative().nullish(),
   createdAt: datetimeSchema,
   updatedAt: datetimeSchema,
 });

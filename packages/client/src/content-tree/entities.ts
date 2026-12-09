@@ -23,6 +23,7 @@ export type FileEntry = {
   parentId: string;
   isFolder: false;
   chunkCount: number;
+  thumbnailRevision?: number | null;
   createdAt?: Date;
   updatedAt?: Date;
   metadata?: UserFileMetadata;

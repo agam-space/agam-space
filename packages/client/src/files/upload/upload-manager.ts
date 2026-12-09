@@ -111,7 +111,11 @@ export class UploadManager {
         item.status = 'encrypting';
         this.callbacks?.onStatusChange?.(item.id, item.status);
 
-        item.fileMetadata = item.fileReader.getMetadata();
+        const metadata = item.fileReader.getMetadata();
+        item.fileMetadata = {
+          ...metadata,
+          extra: { ...metadata.extra, chunkSize: this.config.chunkSize },
+        };
         //TODO need extend to include user metadata
         const req = await new FileManager().prepareNewFileUpload(item.fileMetadata!, item.parentId);
 
