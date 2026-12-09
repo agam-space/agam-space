@@ -1,5 +1,6 @@
 import { BrowserFileReader } from '@/lib/browser-file-reader';
 import { ClientRegistry, createNewFolder } from '@agam-space/client';
+import { ThumbnailService } from '@/services/thumbnail.service';
 import { useUploadStore } from '@/store/upload-store';
 
 export const WebUploadService = {
@@ -73,6 +74,8 @@ export const WebUploadService = {
         totalBytes: metadata.size,
         error: item.error,
       });
+
+      ThumbnailService.prepare(item.id, file);
     });
   },
 };

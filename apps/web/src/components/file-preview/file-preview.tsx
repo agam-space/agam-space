@@ -9,19 +9,25 @@ import {
   MAX_PREVIEW_SIZE_BYTES,
 } from '@agam-space/client';
 import { FilePreviewCoordinator } from '@/components/file-preview/file-preview-coordinator';
+import { MediaPreview } from '@/components/file-preview/media-preview';
 import { PreviewLoading } from '@/components/file-preview/preview-loading';
 import { UnsupportedPreview } from '@/components/file-preview/unsupported-file-preview';
+import { isAudio, isVideo } from '@/utils/mime-helper';
 
 type Props = {
   fileEntry: FileEntry;
   onClose?: () => void;
+  onDownload?: () => void;
 };
 
-export function FilePreview({ fileEntry, onClose }: Props) {
+export function FilePreview({ fileEntry, onClose, onDownload }: Props) {
   const [fileData, setFileData] = useState<Uint8Array | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const isMedia =
+    isVideo(fileEntry.mime, fileEntry.name) || isAudio(fileEntry.mime, fileEntry.name);
 
   useEffect(() => {
+    if (isMedia) return;
     if (fileEntry.size > MAX_PREVIEW_SIZE_BYTES) return;
 
     let cancelled = false;
@@ -51,7 +57,11 @@ export function FilePreview({ fileEntry, onClose }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [fileEntry.size, fileEntry.id, fileEntry.chunkCount]);
+  }, [isMedia, fileEntry.size, fileEntry.id, fileEntry.chunkCount]);
+
+  if (isMedia) {
+    return <MediaPreview fileEntry={fileEntry} onDownload={onDownload} />;
+  }
 
   if (fileEntry.size > MAX_PREVIEW_SIZE_BYTES) {
     return <UnsupportedPreview fileEntry={fileEntry} onClose={onClose} />;

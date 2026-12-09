@@ -13,9 +13,9 @@ import {
   getFolderInfo,
 } from '@agam-space/client';
 import { FilePreviewModal } from '@/components/file-preview/file-preview-modal';
+import { FileThumb } from '@/components/file-thumb';
 import { PageLoader } from '@/components/page-loader';
 import { useAccessBootstrap } from '@/hooks/useAccessBootstrap';
-import { getFileIconV2 } from '@/lib/file-mime-icon';
 import { useFavoritesStore } from '@/store/favorites.store';
 
 type FavoriteEntry = {
@@ -131,12 +131,12 @@ function FavoriteRow({
   const icon = entry.isFolder ? (
     <Folder className='w-5 h-5 text-brand' />
   ) : (
-    getFileIconV2(entry.mime, entry.name)
+    <FileThumb fileEntry={entry} className='h-6 w-6 rounded object-cover' />
   );
 
   const content = (
     <>
-      <div className='w-5 flex-shrink-0'>{icon}</div>
+      <div className='w-6 flex-shrink-0 flex items-center justify-center'>{icon}</div>
       <div title={entry.name} className='flex-1 min-w-0 pl-2 truncate'>
         {entry.name}
       </div>

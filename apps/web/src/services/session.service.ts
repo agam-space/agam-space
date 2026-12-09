@@ -12,6 +12,7 @@ import {
 import { LogoutSync } from './cross-tab/logout-sync';
 import { SessionUnlockManager } from './session-unlock-manager';
 import { TrustedDevicesService } from './trusted-devices.service';
+import { useThumbnailStore } from '@/store/thumbnail.store';
 
 export const SessionService = {
   async bootstrap() {
@@ -73,6 +74,7 @@ export const SessionService = {
 export async function resetAllState() {
   useAuth.getState().clear();
   useE2eeKeys.getState().clear();
+  useThumbnailStore.getState().reset();
 
   ClientRegistry.getCryptoKeyOperationsService().clearAll();
   ClientRegistry.getKeyManager().clearAll();

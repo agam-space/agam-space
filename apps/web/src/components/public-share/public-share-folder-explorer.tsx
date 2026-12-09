@@ -1,15 +1,16 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   PublicShareContentManager,
   FileEntry,
   FolderEntry,
   ContentEntry,
+  fetchPublicFileThumbnailApi,
   formatBytes,
 } from '@agam-space/client';
 import { Folder, ChevronRight, Home, Loader2, Moon, Sun, Monitor, ArrowUpDown } from 'lucide-react';
-import { getFileIconV2 } from '@/lib/file-mime-icon';
+import { FileThumb } from '@/components/file-thumb';
 import { PublicShareFilePreview } from './public-share-file-preview';
 import {
   DropdownMenu,
@@ -112,6 +113,12 @@ export function PublicShareFolderExplorer({
     ThemeService.setTheme(next);
     setTheme(next);
   };
+
+  const fetchPublicThumbnail = useCallback(
+    (fileId: string, revision: number) =>
+      fetchPublicFileThumbnailApi(shareId, accessToken, fileId, revision),
+    [shareId, accessToken]
+  );
 
   const navigateToFolder = async (folderId: string, folderName: string) => {
     setLoading(true);
@@ -282,7 +289,19 @@ export function PublicShareFolderExplorer({
                   {entry.isFolder ? (
                     <Folder className='w-8 h-8 text-brand flex-shrink-0 group-hover:scale-110 transition-transform' />
                   ) : (
-                    getFileIconV2((entry as FileEntry).mime, entry.name)
+                    <FileThumb
+                      fileEntry={entry}
+                      fileKey={contentManager['keyCache'].get(entry.id)}
+                      fetchThumbnail={fetchPublicThumbnail}
+                      enableEnsure={false}
+                      className='h-8 w-8 rounded object-cover flex-shrink-0'
+                      fit={
+                        (entry as FileEntry).mime === 'application/pdf' ||
+                        entry.name.toLowerCase().endsWith('.pdf')
+                          ? 'contain'
+                          : 'cover'
+                      }
+                    />
                   )}
                   <div className='min-w-0 flex-1'>
                     <p className='text-sm font-medium truncate group-hover:text-foreground'>

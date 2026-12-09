@@ -25,7 +25,7 @@ import {
   Star,
 } from 'lucide-react';
 import { ClientRegistry, ContentEntry, FileEntry, formatBytes } from '@agam-space/client';
-import { getFileIconV2 } from '@/lib/file-mime-icon';
+import { FileThumb } from '@/components/file-thumb';
 import { toast } from 'sonner';
 import { useDownloadStore } from '@/store/download-store';
 import { useState } from 'react';
@@ -134,13 +134,9 @@ export function ExplorerItem({
     contextMenuTriggerRef.current?.dispatchEvent(syntheticEvent);
   };
 
-  const icon = entry.isFolder ? (
-    <Folder className={cn(view === 'grid' ? 'w-6 h-6' : 'w-5 h-5', 'text-brand')} />
-  ) : (
-    getFileIconV2(entry.mime, entry.name)
-  );
-
-  const fileSizeText = !entry.isFolder && entry.size ? formatBytes(entry.size) : null;
+  const isPdfEntry =
+    !entry.isFolder &&
+    (entry.mime === 'application/pdf' || entry.name.toLowerCase().endsWith('.pdf'));
 
   const renderName = () => {
     const range = highlight ? findHighlightRange(entry.name, highlight) : null;
@@ -182,46 +178,55 @@ export function ExplorerItem({
         onClick={handleTap}
         className={cn(
           'select-none transition-all duration-150 cursor-pointer',
-          view === 'grid'
-            ? 'group relative flex flex-col items-center justify-center gap-2 h-[104px] p-4 border rounded-lg hover:shadow-sm'
-            : 'flex items-center h-9 px-4 text-sm',
-          selected ? 'bg-brand/20' : 'bg-muted/50 hover:bg-muted'
+          'group relative flex flex-col overflow-hidden rounded-lg border hover:shadow-sm',
+          selected ? 'border-brand ring-1 ring-brand bg-brand/10' : 'bg-muted/50 hover:bg-muted'
         )}
       >
-        <button
-          className={cn(
-            'absolute top-1 left-1 p-1 rounded hover:bg-muted-foreground/20 transition-colors',
-            isFavorite
-              ? 'text-gold'
-              : 'text-muted-foreground opacity-0 group-hover:opacity-100 focus:opacity-100'
+        <div className='relative aspect-[4/3] w-full overflow-hidden bg-muted'>
+          {entry.isFolder ? (
+            <div className='flex h-full w-full items-center justify-center'>
+              <Folder className='w-10 h-10 text-brand' />
+            </div>
+          ) : (
+            <FileThumb
+              fileEntry={entry}
+              className='absolute inset-0'
+              fit={isPdfEntry ? 'contain' : 'cover'}
+            />
           )}
-          onClick={e => {
-            e.preventDefault();
-            e.stopPropagation();
-            onToggleFavorite();
-          }}
-          aria-label={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
-          title={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
-        >
-          <Star className={cn('w-4 h-4', isFavorite && 'fill-current')} />
-        </button>
-        <button
-          className='absolute top-1 right-1 p-1 rounded hover:bg-muted-foreground/20 transition-colors'
-          onClick={triggerContextMenu}
-          aria-label='More actions'
-        >
-          <MoreVertical className='w-4 h-4 text-muted-foreground' />
-        </button>
-        {icon}
-        <div
-          title={entry.name}
-          className='truncate w-full text-center font-medium text-sm text-foreground'
-        >
-          {renderName()}
+          <button
+            className={cn(
+              'absolute top-1 left-1 p-1 rounded-md bg-background/80 backdrop-blur-sm hover:bg-muted-foreground/20 transition-colors',
+              isFavorite
+                ? 'text-gold'
+                : 'text-muted-foreground opacity-0 group-hover:opacity-100 focus:opacity-100'
+            )}
+            onClick={e => {
+              e.preventDefault();
+              e.stopPropagation();
+              onToggleFavorite();
+            }}
+            aria-label={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+            title={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+          >
+            <Star className={cn('w-4 h-4', isFavorite && 'fill-current')} />
+          </button>
+          <button
+            className='absolute top-1 right-1 p-1 rounded-md bg-background/80 backdrop-blur-sm hover:bg-muted-foreground/20 transition-colors'
+            onClick={triggerContextMenu}
+            aria-label='More actions'
+          >
+            <MoreVertical className='w-4 h-4 text-muted-foreground' />
+          </button>
         </div>
-        {!entry.isFolder && entry.size && (
-          <span className='text-[10px] text-muted-foreground'>{formatBytes(entry.size)}</span>
-        )}
+        <div className='flex flex-col gap-0.5 p-2'>
+          <div title={entry.name} className='truncate w-full text-sm font-medium text-foreground'>
+            {renderName()}
+          </div>
+          {!entry.isFolder && entry.size ? (
+            <span className='text-[10px] text-muted-foreground'>{formatBytes(entry.size)}</span>
+          ) : null}
+        </div>
       </div>
     ) : (
       <div
@@ -231,8 +236,18 @@ export function ExplorerItem({
         )}
         onClick={handleTap}
       >
-        {/* column 1: icon */}
-        <div className='w-5 flex-shrink-0'>{icon}</div>
+        {/* column 1: preview / folder icon */}
+        <div className='w-6 flex-shrink-0 flex items-center justify-center'>
+          {entry.isFolder ? (
+            <Folder className='w-5 h-5 text-brand' />
+          ) : (
+            <FileThumb
+              fileEntry={entry}
+              className='h-6 w-6 rounded object-cover'
+              fit={isPdfEntry ? 'contain' : 'cover'}
+            />
+          )}
+        </div>
 
         {/* column 2: name */}
         <div title={entry.name} className='flex-1 min-w-0 pl-2 truncate'>

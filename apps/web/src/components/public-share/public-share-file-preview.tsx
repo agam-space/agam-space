@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   FileEntry,
   fetchPublicFileChunkApi,
@@ -10,10 +10,13 @@ import {
   decryptFileChunks,
 } from '@agam-space/client';
 import { FilePreviewCoordinator } from '@/components/file-preview/file-preview-coordinator';
+import { MediaPreview } from '@/components/file-preview/media-preview';
 import { PreviewLoading } from '@/components/file-preview/preview-loading';
 import { PublicShareUnsupportedPreview } from '@/components/public-share/public-share-unsupported-preview';
-import { Info, ArrowDownToLine, X, Moon, Sun, Monitor } from 'lucide-react';
+import { Info, ArrowDownToLine, Loader2, X, Moon, Sun, Monitor } from 'lucide-react';
+import { toast } from 'sonner';
 import { ThemeService } from '@/services/theme.service';
+import { isAudio, isVideo, resolveMediaMime } from '@/utils/mime-helper';
 
 type ThemeOption = 'light' | 'dark' | 'system';
 
@@ -36,6 +39,14 @@ export function PublicShareFilePreview({
   const [error, setError] = useState<string | null>(null);
   const [showFileInfo, setShowFileInfo] = useState(false);
   const [theme, setTheme] = useState<ThemeOption>('system');
+  const [downloading, setDownloading] = useState(false);
+  const isMedia =
+    isVideo(fileEntry.mime, fileEntry.name) || isAudio(fileEntry.mime, fileEntry.name);
+
+  const fetchChunk = useCallback(
+    (index: number) => fetchPublicFileChunkApi(shareId, accessToken, fileEntry.id, index),
+    [shareId, accessToken, fileEntry.id]
+  );
 
   useEffect(() => {
     setTheme(ThemeService.getCurrentTheme());
@@ -49,16 +60,13 @@ export function PublicShareFilePreview({
   }, []);
 
   useEffect(() => {
+    if (isMedia) return;
     if (fileEntry.size > MAX_PREVIEW_SIZE_BYTES) return;
 
     let cancelled = false;
 
     (async () => {
       try {
-        const fetchChunk = async (fileId: string, index: number): Promise<Uint8Array> => {
-          return await fetchPublicFileChunkApi(shareId, accessToken, fileId, index);
-        };
-
         const chunks: Uint8Array[] = [];
         let totalLength = 0;
 
@@ -66,7 +74,7 @@ export function PublicShareFilePreview({
           fileId: fileEntry.id,
           fileKey: fileKey,
           totalChunks: fileEntry.chunkCount,
-          fetchChunk,
+          fetchChunk: (_fileId, index) => fetchChunk(index),
         })) {
           if (cancelled) return;
           chunks.push(chunk);
@@ -92,7 +100,7 @@ export function PublicShareFilePreview({
     return () => {
       cancelled = true;
     };
-  }, [fileEntry.size, fileEntry.id, fileEntry.chunkCount, shareId, accessToken, fileKey]);
+  }, [isMedia, fetchChunk, fileEntry.size, fileEntry.id, fileEntry.chunkCount, fileKey]);
 
   const toggleTheme = () => {
     const next = ThemeService.getNextTheme(theme);
@@ -114,7 +122,7 @@ export function PublicShareFilePreview({
     );
   };
 
-  if (fileEntry.size > MAX_PREVIEW_SIZE_BYTES) {
+  if (!isMedia && fileEntry.size > MAX_PREVIEW_SIZE_BYTES) {
     return (
       <PublicShareUnsupportedPreview
         fileEntry={fileEntry}
@@ -127,7 +135,7 @@ export function PublicShareFilePreview({
     );
   }
 
-  if (isUnsupportedType(fileEntry.mime)) {
+  if (!isMedia && isUnsupportedType(fileEntry.mime)) {
     return (
       <PublicShareUnsupportedPreview
         fileEntry={fileEntry}
@@ -140,7 +148,7 @@ export function PublicShareFilePreview({
     );
   }
 
-  if (error) {
+  if (!isMedia && error) {
     return (
       <div className='flex items-center justify-center min-h-screen text-destructive bg-destructive/10 rounded-lg p-4 border border-destructive/30'>
         {error}
@@ -148,12 +156,39 @@ export function PublicShareFilePreview({
     );
   }
 
-  if (!fileData) {
+  if (!isMedia && !fileData) {
     return <PreviewLoading />;
   }
 
-  const handleDownload = () => {
-    downloadBlobAsFile(fileData, fileEntry.name, fileEntry.mime);
+  const handleDownload = async () => {
+    if (downloading) return;
+
+    if (isMedia) {
+      setDownloading(true);
+      try {
+        const chunks: BlobPart[] = [];
+        for await (const chunk of decryptFileChunks({
+          fileId: fileEntry.id,
+          fileKey,
+          totalChunks: fileEntry.chunkCount,
+          fetchChunk: (_fileId, index) => fetchChunk(index),
+        })) {
+          chunks.push(chunk as BlobPart);
+        }
+        const mime = resolveMediaMime(fileEntry.mime, fileEntry.name);
+        downloadBlobAsFile(new Blob(chunks, { type: mime }), fileEntry.name, mime);
+      } catch (e) {
+        console.error(e);
+        toast.error('Failed to download file');
+      } finally {
+        setDownloading(false);
+      }
+      return;
+    }
+
+    if (fileData) {
+      downloadBlobAsFile(fileData, fileEntry.name, fileEntry.mime);
+    }
   };
 
   return (
@@ -193,11 +228,16 @@ export function PublicShareFilePreview({
             <Info className='w-5 h-5' />
           </button>
           <button
-            onClick={handleDownload}
-            className='rounded-full p-2 hover:bg-accent transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+            onClick={() => void handleDownload()}
+            disabled={downloading}
+            className='rounded-full p-2 hover:bg-accent transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50'
             aria-label='Download file'
           >
-            <ArrowDownToLine className='w-5 h-5' />
+            {downloading ? (
+              <Loader2 className='w-5 h-5 animate-spin' />
+            ) : (
+              <ArrowDownToLine className='w-5 h-5' />
+            )}
           </button>
         </div>
       </div>
@@ -208,7 +248,16 @@ export function PublicShareFilePreview({
             showFileInfo ? 'sm:pr-80' : 'pr-0'
           }`}
         >
-          <FilePreviewCoordinator data={fileData} fileEntry={fileEntry} />
+          {isMedia ? (
+            <MediaPreview
+              fileEntry={fileEntry}
+              fileKey={fileKey}
+              fetchChunk={fetchChunk}
+              onDownload={() => void handleDownload()}
+            />
+          ) : fileData ? (
+            <FilePreviewCoordinator data={fileData} fileEntry={fileEntry} />
+          ) : null}
         </div>
 
         <div
@@ -234,7 +283,7 @@ export function PublicShareFilePreview({
               </div>
               <div>
                 <h4 className='text-sm font-medium text-muted-foreground mb-1'>Size</h4>
-                <p className='text-sm'>{formatBytes(fileEntry.size)}</p>
+                <p className='text-sm'>{formatBytes(fileEntry.metadata?.size ?? fileEntry.size)}</p>
               </div>
               <div>
                 <h4 className='text-sm font-medium text-muted-foreground mb-1'>Type</h4>

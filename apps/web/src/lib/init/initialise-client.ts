@@ -1,5 +1,6 @@
 import { initCrossTabCommunication } from '@/services/cross-tab';
 import { ServerConfigService } from '@/services/server-config.service';
+import { ThumbnailService } from '@/services/thumbnail.service';
 import { useDownloadStore } from '@/store/download-store';
 import { useUploadStore } from '@/store/upload-store';
 import {
@@ -92,8 +93,11 @@ export async function initializeClient(isPublic: boolean = false) {
 }
 
 const uploadManagerCallbacks: UploadManagerCallbacks = {
-  onStatusChange: (id: string, status) => {
+  onStatusChange: (id: string, status, fileEntry?) => {
     useUploadStore.getState().updateStatus(id, status);
+    if (status === 'complete' && fileEntry) {
+      void ThumbnailService.flush(id, fileEntry);
+    }
   },
   onProgress: (id: string, progress) => {
     useUploadStore.getState().updateProgress(id, {
@@ -104,6 +108,7 @@ const uploadManagerCallbacks: UploadManagerCallbacks = {
   },
   onError: (id, error) => {
     console.error(`[bootstrap] UploadManager error for ${id}:`, error);
+    ThumbnailService.discard(id);
     // Don't show toast for file size validation errors - they show in upload tray
     // Only show toast for unexpected errors during upload
     const isFileSizeError = error.includes('exceeds maximum limit');

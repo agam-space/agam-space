@@ -743,7 +743,7 @@ export function ExplorerPage({ folderId }: { folderId: string }) {
             <>
               {/* ✅ list view header row */}
               <div className='flex items-center h-12 px-4 pr-8 text-sm text-muted-foreground font-medium border-b bg-muted/40'>
-                <div className='w-5' />
+                <div className='w-6' />
 
                 {/* Name column - sortable */}
                 <button

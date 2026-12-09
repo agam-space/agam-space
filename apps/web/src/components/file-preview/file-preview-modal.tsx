@@ -25,6 +25,23 @@ export function FilePreviewModal({ file, onClose }: Props) {
 
   if (!file) return null;
 
+  const handleDownload = () => {
+    try {
+      const item = ClientRegistry.getDownloadManager().enqueue(file);
+      useDownloadStore.getState().addDownload({
+        id: item.id,
+        fileName: file.name,
+        totalBytes: file.metadata?.size ?? file.size,
+        downloadedBytes: 0,
+        progress: 0,
+        status: 'pending',
+      });
+    } catch (err) {
+      console.error(err);
+      toast.error('Download failed');
+    }
+  };
+
   return (
     <Dialog open={!!file} onOpenChange={onClose}>
       <DialogContent
@@ -59,22 +76,7 @@ export function FilePreviewModal({ file, onClose }: Props) {
               <Info className='w-5 h-5' />
             </button>
             <button
-              onClick={() => {
-                try {
-                  const item = ClientRegistry.getDownloadManager().enqueue(file);
-                  useDownloadStore.getState().addDownload({
-                    id: item.id,
-                    fileName: file.name,
-                    totalBytes: file.size,
-                    downloadedBytes: 0,
-                    progress: 0,
-                    status: 'pending',
-                  });
-                } catch (err) {
-                  console.error(err);
-                  toast.error('Download failed');
-                }
-              }}
+              onClick={handleDownload}
               className='rounded-full p-2 text-muted-foreground hover:text-foreground hover:bg-accent transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring'
               aria-label='Download file'
             >
@@ -90,7 +92,7 @@ export function FilePreviewModal({ file, onClose }: Props) {
               showFileInfo ? 'sm:pr-80' : 'pr-0'
             }`}
           >
-            <FilePreview fileEntry={file} onClose={onClose} />
+            <FilePreview fileEntry={file} onClose={onClose} onDownload={handleDownload} />
           </div>
 
           {/* Info side panel - full-screen overlay on mobile, side panel on larger screens */}

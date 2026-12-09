@@ -18,18 +18,23 @@ function promptUpdate(registration: ServiceWorkerRegistration) {
 
 export function ServiceWorkerManager() {
   useEffect(() => {
-    if (process.env.NODE_ENV !== 'production') return;
     if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+
+    const isDev = process.env.NODE_ENV !== 'production';
+    // Dev uses the same worker with static caching disabled, so HMR keeps working.
+    const swUrl = isDev ? '/sw.js?dev=1' : '/sw.js';
 
     let reloadingAfterUpdate = false;
 
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (reloadingAfterUpdate) return;
+      if (isDev || reloadingAfterUpdate) return;
       reloadingAfterUpdate = true;
       window.location.reload();
     });
 
-    navigator.serviceWorker.register('/sw.js').then(registration => {
+    navigator.serviceWorker.register(swUrl).then(registration => {
+      if (isDev) return;
+
       if (registration.waiting && navigator.serviceWorker.controller) {
         promptUpdate(registration);
       }

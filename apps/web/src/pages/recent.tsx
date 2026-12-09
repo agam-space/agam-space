@@ -5,9 +5,9 @@ import { History } from 'lucide-react';
 import { toast } from 'sonner';
 import { decryptFile, FileEntry, fetchRecentFilesApi, formatBytes } from '@agam-space/client';
 import { FilePreviewModal } from '@/components/file-preview/file-preview-modal';
+import { FileThumb } from '@/components/file-thumb';
 import { PageLoader } from '@/components/page-loader';
 import { useAccessBootstrap } from '@/hooks/useAccessBootstrap';
-import { getFileIconV2 } from '@/lib/file-mime-icon';
 import { formatLastSeen } from '@/utils/date-formatter';
 
 export default function RecentRoute() {
@@ -96,7 +96,9 @@ function RecentRow({
 }) {
   const content = (
     <>
-      <div className='w-5 flex-shrink-0'>{getFileIconV2(entry.mime, entry.name)}</div>
+      <div className='w-6 flex-shrink-0 flex items-center justify-center'>
+        <FileThumb fileEntry={entry} className='h-6 w-6 rounded object-cover' />
+      </div>
       <div title={entry.name} className='flex-1 min-w-0 pl-2 truncate'>
         {entry.name}
       </div>
