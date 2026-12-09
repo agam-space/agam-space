@@ -42,8 +42,12 @@ experience with its own icon and no browser address bar. No native apps yet.
 - PDF
 - Images (JPEG, PNG, GIF, WebP)
 - Text files (can also edit)
+- Video and audio in formats your browser supports (MP4/H.264, WebM, MP3,
+  AAC/M4A, FLAC, WAV, OGG)
 
-Video and audio preview planned.
+Video and audio stream from encrypted chunks, so playback starts before the
+whole file is downloaded. There is no server-side transcoding; formats the
+browser cannot decode are offered as a download.
 
 ### Is there a file size limit?
 

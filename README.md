@@ -45,6 +45,9 @@ Once stable, this warning will be removed.
 - Multi-user support with Owner, Admin, and regular user roles
 - File upload with chunked encryption and parallel processing
 - File previews (PDF, images, text)
+- Encrypted thumbnails for images, video posters, and PDF covers, generated in
+  the browser
+- Audio and video playback, streamed from encrypted chunks
 - Public sharing with password protection and expiration
 - Folder organization with nested folders
 - 30-day trash bin with restore

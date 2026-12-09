@@ -80,9 +80,29 @@ types:
 - **PDF** - Full PDF viewer with page navigation
 - **Images** - JPEG, PNG, GIF, WebP
 - **Text** - Plain text files
+- **Video** - Formats your browser can play (MP4/H.264, WebM, and similar)
+- **Audio** - MP3, AAC/M4A, FLAC, WAV, OGG
 
-Files are decrypted in memory for preview - they're never stored unencrypted on
-disk.
+Video and audio are decrypted chunk by chunk and streamed to the browser's
+native player, so playback can start before the whole file is downloaded and
+seeking only fetches the chunks around the target. There is no server-side
+transcoding: formats the browser cannot decode fall back to download.
+
+Files and media are decrypted in memory for preview - they're never stored
+unencrypted on disk.
+
+## Thumbnails
+
+Images, video posters, and PDF covers show a preview thumbnail in the explorer,
+Favorites, and Recent views.
+
+- Generated entirely in your browser from the decrypted file
+- Encrypted with the file's key before upload and stored encrypted
+- Video posters are captured from a frame near the start of the clip
+- No server-side processing: the server only stores the encrypted thumbnail blob
+
+Files that are too large for in-browser processing, or that the browser cannot
+decode, fall back to the regular file icon.
 
 ## Trash
 
