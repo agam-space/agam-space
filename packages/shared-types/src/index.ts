@@ -40,3 +40,4 @@ export * from './invite/invite.schema';
 
 // search index metadata export
 export * from './search/index-entry.schema';
+export * from './search/name-hash-migration.schema';
