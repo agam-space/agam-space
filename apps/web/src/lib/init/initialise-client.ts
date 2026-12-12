@@ -17,6 +17,7 @@ import {
 } from '@agam-space/client';
 import { toast } from 'sonner';
 import { CryptoKeyOperationsWorkerClient } from '@/lib/crypto/crypto-key-operations-worker-client';
+import { emitSearchEntryUpsert } from '@/lib/event-bus';
 import { logger } from '@/lib/logger';
 
 let initialized = false;
@@ -97,6 +98,7 @@ const uploadManagerCallbacks: UploadManagerCallbacks = {
     useUploadStore.getState().updateStatus(id, status);
     if (status === 'complete' && fileEntry) {
       void ThumbnailService.flush(id, fileEntry);
+      emitSearchEntryUpsert(fileEntry);
     }
   },
   onProgress: (id: string, progress) => {

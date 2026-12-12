@@ -4,4 +4,6 @@ export enum AppEvent {
   FOLDER_DELETED = 'folder:deleted',
 
   QUOTA_CHANGED = 'quota:changed',
+
+  METADATA_CHANGED = 'metadata:changed',
 }

@@ -13,10 +13,13 @@ import {
   Trash,
   X,
 } from 'lucide-react';
+import { useRouter } from 'next/router';
 import {
   ClientRegistry,
   ContentEntry,
   ContentTreeViewModel,
+  decryptFile,
+  fetchFileByIdApi,
   FileEntry,
   FolderEntry,
   renameFile,
@@ -51,6 +54,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { usePreferencesStore } from '@/store/preferences.store';
 import { favoriteKey, useFavoritesStore } from '@/store/favorites.store';
+import { emitSearchEntryRemoval, emitSearchEntryUpsert } from '@/lib/event-bus';
 import { logger } from '@/lib/logger';
 import { usePasteUpload } from '@/hooks/use-paste-upload';
 import { filterEntries } from '@/utils/filter-entries';
@@ -79,6 +83,7 @@ type ExplorerState = {
 
 export function ExplorerPage({ folderId }: { folderId: string }) {
   const contentTreeManager = ClientRegistry.getContentTreeManager();
+  const router = useRouter();
   const [explorerState, setExplorerState] = useState<ExplorerState | null>(null);
 
   const [loading, setLoading] = useState(true);
@@ -100,6 +105,66 @@ export function ExplorerPage({ folderId }: { folderId: string }) {
   latestFolderIdRef.current = folderId;
 
   const addUpload = useUploadStore(s => s.addUpload);
+
+  const previewId = useMemo(() => {
+    const raw = router.query.preview;
+    if (Array.isArray(raw)) return raw[0] ?? null;
+    return raw ?? null;
+  }, [router.query.preview]);
+
+  // Latest loaded files, read inside the preview effect without re-running it
+  // every time the folder state is replaced.
+  const loadedFilesRef = useRef<FileEntry[]>([]);
+  loadedFilesRef.current = explorerState?.files ?? [];
+
+  const handledPreviewRef = useRef<string | null>(null);
+
+  const clearPreviewParam = useCallback(() => {
+    if (!router.query.preview) return;
+    const nextQuery = { ...router.query };
+    delete nextQuery.preview;
+    void router.replace({ pathname: router.pathname, query: nextQuery }, undefined, {
+      shallow: true,
+    });
+  }, [router]);
+
+  const closePreview = useCallback(() => {
+    setPreviewingFile(null);
+    clearPreviewParam();
+  }, [clearPreviewParam]);
+
+  // Opens a file from the search palette: `?preview=<fileId>` is honored once
+  // per value, fetching the file when it is not in the folder being viewed.
+  useEffect(() => {
+    if (!previewId) {
+      handledPreviewRef.current = null;
+      return;
+    }
+    if (handledPreviewRef.current === previewId) return;
+    handledPreviewRef.current = previewId;
+
+    const loaded = loadedFilesRef.current.find(file => file.id === previewId);
+    if (loaded) {
+      setPreviewingFile(loaded);
+      return;
+    }
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        const file = await fetchFileByIdApi(previewId);
+        const entry = await decryptFile(file);
+        if (!cancelled) setPreviewingFile(entry);
+      } catch (error) {
+        logger.warn('ExplorerPage', `Failed to open preview for ${previewId}`, error);
+        if (!cancelled) clearPreviewParam();
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [previewId, clearPreviewParam]);
 
   // Favorites: load the user's favorite ids once, keep the star states in sync.
   const favoriteKeys = useFavoritesStore(s => s.keys);
@@ -189,6 +254,7 @@ export function ExplorerPage({ folderId }: { folderId: string }) {
       } else {
         await trashFileApi(id);
       }
+      emitSearchEntryRemoval([id]);
       toast.success(`${isFolder ? 'Folder' : 'File'} moved to trash.`);
       refresh();
     } catch (e) {
@@ -226,6 +292,13 @@ export function ExplorerPage({ folderId }: { folderId: string }) {
         toast.success(`${fileIds.length + folderIds.length} item(s) moved to Trash`);
       }
 
+      const failedFileIds = new Set(fileResult.failedIds ?? []);
+      const failedFolderIds = new Set(folderResult.failedIds ?? []);
+      emitSearchEntryRemoval([
+        ...fileIds.filter(id => !failedFileIds.has(id)),
+        ...folderIds.filter(id => !failedFolderIds.has(id)),
+      ]);
+
       clearSelection();
       refresh();
     } catch (err) {
@@ -234,7 +307,10 @@ export function ExplorerPage({ folderId }: { folderId: string }) {
   };
 
   const handleMove = async (targetId: string | null) => {
-    await ExplorerPageService.handleMove(getSelectedEntries(), targetId, folderId);
+    const updated = await ExplorerPageService.handleMove(getSelectedEntries(), targetId, folderId);
+    for (const entry of updated ?? []) {
+      emitSearchEntryUpsert(entry);
+    }
     setMoveDialogOpen(false);
     clearSelection();
     refresh();
@@ -412,6 +488,7 @@ export function ExplorerPage({ folderId }: { folderId: string }) {
       }
       console.log(`Renamed ${isFolder ? 'folder' : 'file'} ${id} to ${newName}`);
 
+      emitSearchEntryUpsert(updatedEntry);
       refresh(updatedEntry);
 
       toast.success('Renamed successfully');
@@ -859,7 +936,7 @@ export function ExplorerPage({ folderId }: { folderId: string }) {
           )}
         </main>
 
-        <FilePreviewModal file={previewingFile} onClose={() => setPreviewingFile(null)} />
+        <FilePreviewModal file={previewingFile} onClose={closePreview} />
       </div>
 
       <MoveDialog

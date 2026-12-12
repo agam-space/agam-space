@@ -1,6 +1,6 @@
 import { restoreFileApi, restoreFolderApi } from '@agam-space/client';
 import { toast } from 'sonner';
-import { eventBus, AppEvent } from '@/lib/event-bus';
+import { eventBus, AppEvent, emitSearchEntryUpsert } from '@/lib/event-bus';
 import { RestoreConflictService } from './restore-conflict.service';
 import { useUserQuotaStore } from '@/store/user-quota.store';
 import type { FileEntry, FolderEntry } from '@agam-space/client';
@@ -40,6 +40,13 @@ export class RestoreService {
     } else {
       await restoreFileApi(itemId, restoreItem);
     }
+
+    emitSearchEntryUpsert({
+      ...existingItem,
+      name: finalName,
+      parentId: finalParentId ?? 'root',
+      updatedAt: new Date(),
+    });
 
     eventBus.emit(AppEvent.CONTENT_RESTORED, {
       itemId,

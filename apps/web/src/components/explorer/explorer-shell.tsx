@@ -14,14 +14,12 @@ export default function ExplorerShell() {
   useEffect(() => {
     if (!router.isReady || status !== 'ready') return;
 
-    const parts = router.asPath.split('/').filter(Boolean);
-    const folderParts = parts.slice(1);
+    const raw = router.query.folderId;
+    const maybeId = Array.isArray(raw) ? raw.join('/') : (raw ?? '');
+    const nextFolderId = maybeId || 'root';
 
-    const maybeId = folderParts.join('/');
-    const folderId = maybeId || 'root';
-
-    setFolderId((prev) => (prev === folderId ? prev : folderId));
-  }, [router.isReady, router.asPath, status]);
+    setFolderId(prev => (prev === nextFolderId ? prev : nextFolderId));
+  }, [router.isReady, router.query.folderId, status]);
 
   if (!folderId) return null; // or loading spinner
 

@@ -5,6 +5,7 @@ import type {
   FilesTrashedPayload,
   FolderDeletedPayload,
   QuotaChangedPayload,
+  SearchMetadataChangedPayload,
 } from './event-types';
 
 export type EventMap = {
@@ -12,6 +13,7 @@ export type EventMap = {
   [AppEvent.FILES_TRASHED]: FilesTrashedPayload;
   [AppEvent.FOLDER_DELETED]: FolderDeletedPayload;
   [AppEvent.QUOTA_CHANGED]: QuotaChangedPayload;
+  [AppEvent.METADATA_CHANGED]: SearchMetadataChangedPayload;
 };
 
 type Listener<K extends keyof EventMap> = (data: EventMap[K]) => void;

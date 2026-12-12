@@ -1,9 +1,10 @@
 import { useAuth } from '@/store/auth';
-import { LogOut, MenuIcon, Settings, ShieldCheck } from 'lucide-react';
+import { LogOut, MenuIcon, Search as SearchIcon, Settings, ShieldCheck } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
-import { ReactNode, useState } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 
 import { ExplorerSidebarBase } from '@/components/explorer/explorer-sidebar';
+import { CommandPalette } from '@/components/search/command-palette';
 import { ThemeToggle } from '@/components/theme-toggle';
 import {
   DropdownMenu,
@@ -13,7 +14,9 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { SearchService } from '@/services/search.service';
 import { SessionService } from '@/services/session.service';
+import { useSearchStore } from '@/store/search.store';
 import Link from 'next/link';
 import { matchPrefix, SIDEBAR_ROUTES } from '@/pages/_app';
 
@@ -33,6 +36,10 @@ export function AppShell({ children, showSidebar }: Props) {
 
   // Inside component
   const pathname = usePathname();
+
+  useEffect(() => {
+    SearchService.start();
+  }, [pathname]);
 
   const handleLogout = async () => {
     await SessionService.logout();
@@ -62,6 +69,18 @@ export function AppShell({ children, showSidebar }: Props) {
         {/*  Agam Space*/}
         {/*</Link>*/}
         <div className='flex items-center justify-end gap-2'>
+          <button
+            type='button'
+            onClick={() => useSearchStore.getState().setOpen(true)}
+            className='flex h-8 items-center gap-2 rounded-md border bg-muted/40 px-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground'
+            aria-label='Search files and folders (Ctrl+K)'
+          >
+            <SearchIcon className='h-4 w-4' />
+            <span className='hidden md:inline'>Search</span>
+            <kbd className='hidden rounded border bg-background px-1 font-sans text-[10px] text-muted-foreground md:inline'>
+              ⌘K
+            </kbd>
+          </button>
           <ThemeToggle />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -124,6 +143,7 @@ export function AppShell({ children, showSidebar }: Props) {
         )}
         <main className='flex-1 overflow-y-auto'>{children}</main>
       </div>
+      <CommandPalette />
     </div>
   );
 }

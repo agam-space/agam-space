@@ -1,5 +1,7 @@
 import { BrowserFileReader } from '@/lib/browser-file-reader';
-import { ClientRegistry, createNewFolder } from '@agam-space/client';
+import { ClientRegistry, createNewFolder, decryptFolder } from '@agam-space/client';
+import { emitSearchEntryUpsert } from '@/lib/event-bus';
+import { logger } from '@/lib/logger';
 import { ThumbnailService } from '@/services/thumbnail.service';
 import { useUploadStore } from '@/store/upload-store';
 
@@ -37,6 +39,15 @@ export const WebUploadService = {
           const newFolder = await createNewFolder(segment.trim(), parentId);
           createdFolders.set(currentPath, newFolder.id);
           parentId = newFolder.id;
+          void decryptFolder(newFolder)
+            .then(folderEntry => emitSearchEntryUpsert(folderEntry))
+            .catch(error =>
+              logger.warn(
+                'WebUploadService',
+                `Failed to index created folder ${newFolder.id}`,
+                error
+              )
+            );
           console.log(`Created folder: ${currentPath} with ID: ${newFolder.id}`);
         } else {
           parentId = createdFolders.get(currentPath)!;

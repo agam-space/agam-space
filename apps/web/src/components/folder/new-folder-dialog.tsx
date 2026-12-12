@@ -19,6 +19,7 @@ import {
   FolderEntry,
 } from '@agam-space/client';
 import { toast } from 'sonner';
+import { emitSearchEntryUpsert } from '@/lib/event-bus';
 
 type Props = {
   parentId: string;
@@ -38,6 +39,7 @@ export function NewFolderDialog({ parentId, onSuccessAction }: Props) {
     try {
       const folder = await createNewFolder(name, parentId);
       const folderEntry = await decryptFolder(folder);
+      emitSearchEntryUpsert(folderEntry);
       setOpen(false);
       setName('');
       console.log('New folder created:', folderEntry);

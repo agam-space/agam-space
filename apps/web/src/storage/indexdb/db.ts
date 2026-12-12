@@ -1,8 +1,9 @@
+import type { SealedSearchSnapshot } from '@agam-space/client';
 import { openDB, type IDBPDatabase } from 'idb';
 import { STORE_NAMES } from './constants';
 
 const DB_NAME = 'agam-storage';
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 
 export interface AgamDB {
   [STORE_NAMES.SESSION_DATA]: {
@@ -16,6 +17,10 @@ export interface AgamDB {
   [STORE_NAMES.MIGRATIONS]: {
     key: string;
     value: { name: string; completedAt: number };
+  };
+  [STORE_NAMES.SEARCH_INDEX]: {
+    key: string;
+    value: SealedSearchSnapshot;
   };
 }
 

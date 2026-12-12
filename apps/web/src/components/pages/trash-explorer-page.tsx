@@ -14,6 +14,7 @@ import { toast } from 'sonner';
 import { emptyTrashApi, FileEntry, FolderEntry, loadTrashedItems } from '@agam-space/client';
 import { ExplorerItem } from '@/components/explorer/explorer-item';
 import { usePreferencesStore } from '@/store/preferences.store';
+import { emitSearchEntryRemoval } from '@/lib/event-bus';
 import { RestoreService } from '@/services/restore.service';
 import { sortTrashItems } from '@/utils/sort-trash-items';
 
@@ -52,7 +53,9 @@ export default function TrashExplorerPage() {
 
   const handleEmptyTrash = async () => {
     try {
+      const removedIds = [...folders.map(folder => folder.id), ...files.map(file => file.id)];
       await RestoreService.emptyTrash(emptyTrashApi);
+      emitSearchEntryRemoval(removedIds);
       refresh();
     } catch (err) {
       console.error('Failed to empty trash', err);
