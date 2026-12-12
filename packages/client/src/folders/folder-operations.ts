@@ -1,12 +1,12 @@
 import { FolderEntry } from '../content-tree/entities';
 import { FolderMetadata, UpdateFolder } from '@agam-space/shared-types';
 import { getDecryptedFolderKey } from './folder-contents';
-import { blake3HashWithEncoding } from '@agam-space/core';
 import { encryptEnvelope, encryptJsonEnvelope } from '../crypto/encryption';
 import { patchFolderApi } from '../api';
 import { ClientRegistry } from '../registry/client.registry';
 import { processBatch } from '../utils/batch';
 import { buildNameHintForName } from '../search/name-hint-writer';
+import { folderNameHashInput, nameHashService } from '../keys/name-hash.service';
 
 export async function renameFolder(folder: FolderEntry, newName: string): Promise<FolderEntry> {
   const folderKey = await getDecryptedFolderKey(folder.id);
@@ -16,7 +16,7 @@ export async function renameFolder(folder: FolderEntry, newName: string): Promis
     name: newName.trim(),
   };
 
-  const nameHash = hashFolderName(updatedMetadata.name);
+  const nameHash = await nameHashService.hashName(folderNameHashInput(updatedMetadata.name));
   const metadataEncrypted = await encryptFolderMetadata(updatedMetadata, folderKey);
   const nameHint = await buildNameHintForName(updatedMetadata.name);
 
@@ -91,10 +91,3 @@ export async function encryptFolderMetadata(
   return encryptJsonEnvelope(metadata, key);
 }
 
-/**
- * Folder names are treated case-insensitively for uniqueness, matching
- * the nameHash computed at folder creation time (see FolderManager.createFolder).
- */
-export function hashFolderName(name: string): string {
-  return blake3HashWithEncoding(name.trim().toLowerCase(), 'hex');
-}

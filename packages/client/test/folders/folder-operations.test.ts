@@ -1,13 +1,10 @@
 import { randomBytes } from '@agam-space/core';
-import {
-  encryptFolderMetadata,
-  hashFolderName,
-  renameFolder,
-} from '../../src/folders/folder-operations';
+import { encryptFolderMetadata, renameFolder } from '../../src/folders/folder-operations';
 import { decryptFolderMetadata } from '../../src/folders/folder-contents';
 import { FolderEntry } from '../../src/content-tree/entities';
 import { ICryptoKeyOperationsService } from '../../src/keys/crypto-key-operations-service';
 import { KeyManager } from '../../src/keys/key-manager';
+import { folderNameHashInput, nameHashService } from '../../src/keys/name-hash.service';
 import { ClientRegistry } from '../../src/registry/client.registry';
 import { deriveIndexKey } from '../../src/search/index-key';
 import { readNameHint } from '../../src/search/name-hint';
@@ -18,7 +15,13 @@ jest.mock('../../src/api', () => ({
   patchFolderApi: jest.fn(),
 }));
 
+jest.mock('../../src/search/name-hint', () => {
+  const actual = jest.requireActual('../../src/search/name-hint');
+  return { ...actual, buildNameHint: jest.fn(actual.buildNameHint) };
+});
+
 import { patchFolderApi } from '../../src/api';
+import { buildNameHint } from '../../src/search/name-hint';
 
 function makeCryptoService(cmk: Uint8Array | null): ICryptoKeyOperationsService {
   return {
@@ -33,22 +36,41 @@ function makeCryptoService(cmk: Uint8Array | null): ICryptoKeyOperationsService 
   };
 }
 
-describe('hashFolderName', () => {
-  it('should return a hex string', () => {
-    const hash = hashFolderName('Documents');
-    expect(hash).toMatch(/^[0-9a-f]{64}$/);
+describe('folder name hashing', () => {
+  const cmk = new Uint8Array(32).fill(23);
+
+  beforeEach(() => {
+    ClientRegistry.setCryptoKeyOperationsService(makeCryptoService(cmk));
   });
 
-  it('should be deterministic', () => {
-    expect(hashFolderName('Photos')).toBe(hashFolderName('Photos'));
+  afterEach(() => {
+    nameHashService.clear();
+    ClientRegistry.clear();
+    jest.clearAllMocks();
   });
 
-  it('should produce different hashes for different names', () => {
-    expect(hashFolderName('Photos')).not.toBe(hashFolderName('Videos'));
+  it('returns a keyed v2 token', async () => {
+    const token = await nameHashService.hashName(folderNameHashInput('Documents'));
+
+    expect(token).toMatch(/^v2:[0-9a-f]{64}$/);
   });
 
-  it('should trim whitespace before hashing', () => {
-    expect(hashFolderName('  Photos  ')).toBe(hashFolderName('Photos'));
+  it('should be deterministic', async () => {
+    await expect(nameHashService.hashName(folderNameHashInput('Photos'))).resolves.toBe(
+      await nameHashService.hashName(folderNameHashInput('Photos'))
+    );
+  });
+
+  it('should produce different hashes for different names', async () => {
+    await expect(nameHashService.hashName(folderNameHashInput('Photos'))).resolves.not.toBe(
+      await nameHashService.hashName(folderNameHashInput('Videos'))
+    );
+  });
+
+  it('should trim whitespace and fold case like the legacy folder hash', async () => {
+    await expect(nameHashService.hashName(folderNameHashInput('  Photos  '))).resolves.toBe(
+      await nameHashService.hashName(folderNameHashInput('photos'))
+    );
   });
 });
 
@@ -122,43 +144,40 @@ describe('renameFolder name hints', () => {
     const keyManager = new KeyManager();
     keyManager.setFolderKey(folder.id, folderKey);
     ClientRegistry.setKeyManager(keyManager);
+    ClientRegistry.setCryptoKeyOperationsService(makeCryptoService(cmk));
   });
 
   afterEach(() => {
+    nameHashService.clear();
     ClientRegistry.clear();
     jest.clearAllMocks();
   });
 
   it('sends a hint that decrypts to the new name', async () => {
-    ClientRegistry.setCryptoKeyOperationsService(makeCryptoService(cmk));
-
     await renameFolder(folder, 'Renamed');
 
     const [, updates] = (patchFolderApi as jest.Mock).mock.calls[0];
-    expect(updates.nameHash).toBe(hashFolderName('Renamed'));
+    expect(updates.nameHash).toMatch(/^v2:[0-9a-f]{64}$/);
+    expect(updates.nameHash).toBe(await nameHashService.hashName(folderNameHashInput('Renamed')));
     await expect(readNameHint(updates.nameHint, deriveIndexKey(cmk))).resolves.toBe('Renamed');
   });
 
-  it('omits the hint when the crypto service has no CMK', async () => {
+  it('rejects instead of falling back to the unkeyed hash when the CMK is missing', async () => {
     ClientRegistry.setCryptoKeyOperationsService(makeCryptoService(null));
 
-    await renameFolder(folder, 'Renamed');
-
-    const [, updates] = (patchFolderApi as jest.Mock).mock.calls[0];
-    expect(updates).not.toHaveProperty('nameHint');
+    await expect(renameFolder(folder, 'Renamed')).rejects.toThrow(
+      /content master key is not available/
+    );
+    expect(patchFolderApi).not.toHaveBeenCalled();
   });
 
   it('still renames when hint building fails', async () => {
-    ClientRegistry.setCryptoKeyOperationsService({
-      ...makeCryptoService(cmk),
-      getCMK: jest.fn(async () => {
-        throw new Error('crypto worker crashed');
-      }),
-    });
+    (buildNameHint as jest.Mock).mockRejectedValueOnce(new Error('crypto worker crashed'));
 
     await expect(renameFolder(folder, 'Renamed')).resolves.toMatchObject({ name: 'Renamed' });
 
     const [, updates] = (patchFolderApi as jest.Mock).mock.calls[0];
+    expect(updates.nameHash).toMatch(/^v2:[0-9a-f]{64}$/);
     expect(updates).not.toHaveProperty('nameHint');
   });
 });

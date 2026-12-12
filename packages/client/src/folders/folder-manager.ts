@@ -2,7 +2,7 @@ import { CreatedFolder, Folder, FolderMetadata } from '@agam-space/shared-types'
 import { randomBytes } from '@agam-space/core';
 import { decryptEnvelope, encryptEnvelope, encryptJsonEnvelope } from '../crypto/encryption';
 import { getDecryptedFolderKey } from './folder-contents';
-import { hashFolderName } from './folder-operations';
+import { folderNameHashInput, nameHashService } from '../keys/name-hash.service';
 import { ApiClientError, createFolderApi } from '../api';
 import { AlreadyExistsError, AppError } from '../errors';
 import { ClientRegistry } from '../registry/client.registry';
@@ -31,7 +31,7 @@ export class FolderManager {
     fkEncryptionKey: Uint8Array,
     parentId?: string
   ): Promise<CreatedFolder> {
-    const nameHash = hashFolderName(name);
+    const nameHash = await nameHashService.hashName(folderNameHashInput(name));
 
     const newFolderKey = this.generateFolderKey();
 

@@ -6,7 +6,7 @@ import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { UserFileMetadata } from '@agam-space/shared-types';
 import { getDecryptedFolderKey } from '../folders/folder-contents';
-import { hashFileName } from './file-operations';
+import { nameHashService } from '../keys/name-hash.service';
 
 export class FileManager {
   /**
@@ -21,7 +21,7 @@ export class FileManager {
 
     const parentKey = await getDecryptedFolderKey(parentId);
 
-    const nameHash = hashFileName(metadata.name);
+    const nameHash = await nameHashService.hashName(metadata.name);
 
     const [metadataEncrypted, fkWrapped] = await Promise.all([
       encryptJsonEnvelope(metadata, fileKey),

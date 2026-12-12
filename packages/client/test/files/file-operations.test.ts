@@ -1,9 +1,10 @@
 import { randomBytes } from '@agam-space/core';
-import { encryptFileMetadata, hashFileName, renameFile } from '../../src/files/file-operations';
+import { encryptFileMetadata, renameFile } from '../../src/files/file-operations';
 import { decryptFileMetadata } from '../../src/files/file-decrypt';
 import { FileEntry } from '../../src/content-tree/entities';
 import { ICryptoKeyOperationsService } from '../../src/keys/crypto-key-operations-service';
 import { KeyManager } from '../../src/keys/key-manager';
+import { nameHashService } from '../../src/keys/name-hash.service';
 import { ClientRegistry } from '../../src/registry/client.registry';
 import { deriveIndexKey } from '../../src/search/index-key';
 import { readNameHint } from '../../src/search/name-hint';
@@ -14,7 +15,13 @@ jest.mock('../../src/api', () => ({
   updateFileApi: jest.fn(),
 }));
 
+jest.mock('../../src/search/name-hint', () => {
+  const actual = jest.requireActual('../../src/search/name-hint');
+  return { ...actual, buildNameHint: jest.fn(actual.buildNameHint) };
+});
+
 import { updateFileApi } from '../../src/api';
+import { buildNameHint } from '../../src/search/name-hint';
 
 function makeCryptoService(cmk: Uint8Array | null): ICryptoKeyOperationsService {
   return {
@@ -28,25 +35,6 @@ function makeCryptoService(cmk: Uint8Array | null): ICryptoKeyOperationsService 
     getIdentitySignPubKey: jest.fn(),
   };
 }
-
-describe('hashFileName', () => {
-  it('should return a hex string', () => {
-    const hash = hashFileName('report.pdf');
-    expect(hash).toMatch(/^[0-9a-f]{64}$/);
-  });
-
-  it('should be deterministic', () => {
-    expect(hashFileName('photo.jpg')).toBe(hashFileName('photo.jpg'));
-  });
-
-  it('should produce different hashes for different names', () => {
-    expect(hashFileName('a.txt')).not.toBe(hashFileName('b.txt'));
-  });
-
-  it('should trim whitespace before hashing', () => {
-    expect(hashFileName('  report.pdf  ')).toBe(hashFileName('report.pdf'));
-  });
-});
 
 describe('encryptFileMetadata / decryptFileMetadata round-trip', () => {
   const metadata: UserFileMetadata = {
@@ -120,45 +108,42 @@ describe('renameFile name hints', () => {
     const keyManager = new KeyManager();
     keyManager.setFileKey(file.id, fileKey);
     ClientRegistry.setKeyManager(keyManager);
+    ClientRegistry.setCryptoKeyOperationsService(makeCryptoService(cmk));
   });
 
   afterEach(() => {
+    nameHashService.clear();
     ClientRegistry.clear();
     jest.clearAllMocks();
   });
 
   it('sends a hint that decrypts to the new name', async () => {
-    ClientRegistry.setCryptoKeyOperationsService(makeCryptoService(cmk));
-
     await renameFile(file, 'renamed.pdf');
 
     const [, updates] = (updateFileApi as jest.Mock).mock.calls[0];
-    expect(updates.nameHash).toBe(hashFileName('renamed.pdf'));
+    expect(updates.nameHash).toMatch(/^v2:[0-9a-f]{64}$/);
+    expect(updates.nameHash).toBe(await nameHashService.hashName('renamed.pdf'));
     await expect(readNameHint(updates.nameHint, deriveIndexKey(cmk))).resolves.toBe('renamed.pdf');
   });
 
-  it('omits the hint when the crypto service has no CMK', async () => {
+  it('rejects instead of falling back to the unkeyed hash when the CMK is missing', async () => {
     ClientRegistry.setCryptoKeyOperationsService(makeCryptoService(null));
 
-    await renameFile(file, 'renamed.pdf');
-
-    const [, updates] = (updateFileApi as jest.Mock).mock.calls[0];
-    expect(updates).not.toHaveProperty('nameHint');
+    await expect(renameFile(file, 'renamed.pdf')).rejects.toThrow(
+      /content master key is not available/
+    );
+    expect(updateFileApi).not.toHaveBeenCalled();
   });
 
   it('still renames when hint building fails', async () => {
-    ClientRegistry.setCryptoKeyOperationsService({
-      ...makeCryptoService(cmk),
-      getCMK: jest.fn(async () => {
-        throw new Error('crypto worker crashed');
-      }),
-    });
+    (buildNameHint as jest.Mock).mockRejectedValueOnce(new Error('crypto worker crashed'));
 
     await expect(renameFile(file, 'renamed.pdf')).resolves.toMatchObject({
       name: 'renamed.pdf',
     });
 
     const [, updates] = (updateFileApi as jest.Mock).mock.calls[0];
+    expect(updates.nameHash).toMatch(/^v2:[0-9a-f]{64}$/);
     expect(updates).not.toHaveProperty('nameHint');
   });
 });

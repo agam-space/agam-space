@@ -1,6 +1,5 @@
 import { UpdateFile, UserFileMetadata } from '@agam-space/shared-types';
 import { FileEntry } from '../content-tree/entities';
-import { blake3HashWithEncoding } from '@agam-space/core';
 import { encryptEnvelope, encryptJsonEnvelope } from '../crypto/encryption';
 import { getDecryptedFileKeyById } from './file-decrypt';
 import { updateFileApi } from '../api';
@@ -8,10 +7,7 @@ import { getDecryptedFolderKey } from '../folders/folder-contents';
 import { ClientRegistry } from '../registry/client.registry';
 import { processBatch } from '../utils/batch';
 import { buildNameHintForName } from '../search/name-hint-writer';
-
-export function hashFileName(name: string): string {
-  return blake3HashWithEncoding(name.trim(), 'hex');
-}
+import { nameHashService } from '../keys/name-hash.service';
 
 export async function encryptFileMetadata(
   metadata: UserFileMetadata,
@@ -28,7 +24,7 @@ export async function renameFile(file: FileEntry, newName: string): Promise<File
     name: newName,
   };
 
-  const newNameHash = hashFileName(newName);
+  const newNameHash = await nameHashService.hashName(newName);
   const metadataEncrypted = await encryptFileMetadata(updatedMetadata, fileKey);
   const nameHint = await buildNameHintForName(updatedMetadata.name);
 

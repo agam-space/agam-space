@@ -15,3 +15,4 @@ export * from './public-share-api';
 export * from './invite-codes';
 export * from './favorites-api';
 export * from './index-api';
+export * from './name-hash-migration-api';
