@@ -10,6 +10,7 @@ import { and, desc, eq, getTableColumns, inArray, isNull, not, or, sql } from 'd
 import { drizzle } from 'drizzle-orm/postgres-js';
 
 import { DATABASE_CONNECTION, type FileEntity, fileThumbnails, files, NewFile } from '@/database';
+import { bumpContentRevision } from '@/database/content-revision';
 import { StorageService } from '../storage/storage.abstract';
 import { FileChunkService } from './file-chunk.service';
 import { FileUploadStatusDto } from '@/modules/files/dto/upload.dto';
@@ -129,6 +130,7 @@ export class FilesService {
           userId,
           parentId,
           metadataEncrypted: data.metadataEncrypted,
+          nameHint: data.nameHint ?? null,
           nameHash: data.nameHash,
           fkWrapped: data.fkWrapped,
           chunkCount: data.chunkCount,
@@ -216,6 +218,8 @@ export class FilesService {
       if (!updatedFile) {
         throw new Error('Failed to update file status');
       }
+
+      await bumpContentRevision(tx, userId);
 
       return updatedFile;
     });
@@ -382,21 +386,33 @@ export class FilesService {
       if (!data.metadataEncrypted) {
         throw new ConflictException('Cannot update file name without providing encrypted metadata');
       }
+
+      // A rename without a fresh hint must not keep the old (now wrong) name hint.
+      // Null tells the client to fall back to unwrapping the file key.
+      if (data.nameHint === undefined) {
+        updates.nameHint = null;
+      }
     }
 
     if (data.metadataEncrypted) {
       updates.metadataEncrypted = data.metadataEncrypted;
     }
 
-    const [updatedFile] = await this.db
-      .update(files)
-      .set(updates)
-      .where(eq(files.id, fileId))
-      .returning();
-
-    if (!updatedFile) {
-      throw new Error('Failed to update file');
+    if (data.nameHint !== undefined) {
+      updates.nameHint = data.nameHint;
     }
+
+    const updatedFile = await this.db.transaction(async tx => {
+      const [row] = await tx.update(files).set(updates).where(eq(files.id, fileId)).returning();
+
+      if (!row) {
+        throw new Error('Failed to update file');
+      }
+
+      await bumpContentRevision(tx, userId);
+
+      return row;
+    });
 
     this.logger.log(`File ${fileId} updated by user ${userId}`);
 
@@ -408,17 +424,25 @@ export class FilesService {
       return null;
     }
 
-    const updatedIds = await this.db
-      .update(files)
-      .set({ status: 'trashed' })
-      .where(
-        and(
-          eq(files.userId, userId),
-          inArray(files.id, fileIds),
-          not(inArray(files.status, ['trashed', 'deleted']))
+    const updatedIds = await this.db.transaction(async tx => {
+      const rows = await tx
+        .update(files)
+        .set({ status: 'trashed' })
+        .where(
+          and(
+            eq(files.userId, userId),
+            inArray(files.id, fileIds),
+            not(inArray(files.status, ['trashed', 'deleted']))
+          )
         )
-      )
-      .returning({ id: files.id });
+        .returning({ id: files.id });
+
+      if (rows.length > 0) {
+        await bumpContentRevision(tx, userId);
+      }
+
+      return rows;
+    });
 
     // Delete public shares for trashed files
     const trashedFileIds = updatedIds.map(file => file.id);
@@ -451,11 +475,19 @@ export class FilesService {
       throw new ConflictException(`File is already deleted and cannot be trashed`);
     }
 
-    const [updatedFile] = await this.db
-      .update(files)
-      .set({ status: 'trashed' })
-      .where(eq(files.id, fileId))
-      .returning();
+    const [updatedFile] = await this.db.transaction(async tx => {
+      const rows = await tx
+        .update(files)
+        .set({ status: 'trashed' })
+        .where(eq(files.id, fileId))
+        .returning();
+
+      if (rows.length > 0) {
+        await bumpContentRevision(tx, userId);
+      }
+
+      return rows;
+    });
 
     if (!updatedFile) {
       throw new Error('Failed to update file status to trashed');
@@ -512,6 +544,10 @@ export class FilesService {
         throw new ConflictException('Cannot update file name without providing encrypted metadata');
       }
       updates.metadataEncrypted = renameItem.metadataEncrypted;
+
+      // The restore payload cannot carry a new hint; clear the stale one so the
+      // client falls back to unwrapping the key for the renamed file.
+      updates.nameHint = null;
     }
 
     if (renameItem?.fkWrapped) {
@@ -519,11 +555,15 @@ export class FilesService {
       updates.parentId = renameItem.parentId || null;
     }
 
-    const [updatedFile] = await this.db
-      .update(files)
-      .set(updates)
-      .where(eq(files.id, fileId))
-      .returning();
+    const [updatedFile] = await this.db.transaction(async tx => {
+      const rows = await tx.update(files).set(updates).where(eq(files.id, fileId)).returning();
+
+      if (rows.length > 0) {
+        await bumpContentRevision(tx, userId);
+      }
+
+      return rows;
+    });
 
     if (!updatedFile) {
       throw new Error('Failed to restore file');
@@ -572,6 +612,8 @@ export class FilesService {
         return false;
       }
 
+      await bumpContentRevision(tx, file.userId);
+
       this.logger.log(`File ${file.id} cleaned up by user ${userId}`);
       return true;
     });
@@ -599,11 +641,19 @@ export class FilesService {
   > {
     this.logger.log(`Marking all trashed files as deleted for user ${userId}`);
 
-    const result = await this.db
-      .update(files)
-      .set({ status: 'deleted' })
-      .where(and(eq(files.userId, userId), eq(files.status, 'trashed')))
-      .returning({ id: files.id, parentId: files.parentId });
+    const result = await this.db.transaction(async tx => {
+      const rows = await tx
+        .update(files)
+        .set({ status: 'deleted' })
+        .where(and(eq(files.userId, userId), eq(files.status, 'trashed')))
+        .returning({ id: files.id, parentId: files.parentId });
+
+      if (rows.length > 0) {
+        await bumpContentRevision(tx, userId);
+      }
+
+      return rows;
+    });
 
     if (result.length === 0) {
       return [];
@@ -731,7 +781,7 @@ export class FilesService {
 
     this.logger.log(`Marking ${fileIds.length} files as ${status}`);
 
-    const conditions = [inArray(files.id, fileIds)];
+    const conditions = [inArray(files.id, fileIds), not(eq(files.status, status))];
 
     if (inStatuses && inStatuses.length > 0) {
       conditions.push(inArray(files.status, inStatuses));
@@ -741,10 +791,18 @@ export class FilesService {
       conditions.push(not(inArray(files.status, notInStatuses)));
     }
 
-    await this.db
-      .update(files)
-      .set({ status })
-      .where(and(...conditions));
+    await this.db.transaction(async tx => {
+      const rows = await tx
+        .update(files)
+        .set({ status })
+        .where(and(...conditions))
+        .returning({ userId: files.userId });
+
+      const userIds = [...new Set(rows.map(row => row.userId))];
+      for (const userId of userIds) {
+        await bumpContentRevision(tx, userId);
+      }
+    });
   }
 
   async getFilesInFolder(folderId: string, status?: string) {

@@ -11,6 +11,7 @@ import { aliasedTable, and, eq, inArray, isNull, not, notExists, or, sql } from 
 import { drizzle } from 'drizzle-orm/postgres-js';
 
 import { DATABASE_CONNECTION } from '../../database/database.providers';
+import { bumpContentRevision } from '../../database/content-revision';
 import { FolderEntity, folders, NewFolderEntity } from '../../database/schema';
 
 import { CreateFolderDto, FolderDto, UpdateFolderDto } from './dto/folder-content.dto';
@@ -98,8 +99,6 @@ export class FoldersService {
   }
 
   async createFolder(userId: string, data: CreateFolderDto, tx?: any): Promise<FolderDto> {
-    const dbInstance = tx || this.db;
-
     data.parentId = isFolderIdRoot(data.parentId) ? null : data.parentId;
 
     // Check for duplicate name at same level
@@ -117,8 +116,14 @@ export class FoldersService {
     };
 
     try {
-      const [createdFolder] = await dbInstance.insert(folders).values(newFolder).returning();
-      return FolderSchema.parse(createdFolder);
+      const insertAndBump = async (dbInstance: any) => {
+        const [createdFolder] = await dbInstance.insert(folders).values(newFolder).returning();
+        const parsed = FolderSchema.parse(createdFolder);
+        await bumpContentRevision(dbInstance, userId);
+        return parsed;
+      };
+
+      return tx ? await insertAndBump(tx) : await this.db.transaction(insertAndBump);
     } catch (error) {
       this.logger.error(`Failed to create folder for user ${userId}:`, error);
       throw error;
@@ -222,10 +227,19 @@ export class FoldersService {
       if (!updates.metadataEncrypted) {
         throw new BadRequestException('metadataEncrypted is required when updating nameHash');
       }
+
+      // A rename without a fresh hint must not keep the old (now wrong) name hint.
+      if (updates.nameHint === undefined) {
+        allowedUpdates.nameHint = null;
+      }
     }
 
     if (updates.metadataEncrypted) {
       allowedUpdates.metadataEncrypted = updates.metadataEncrypted;
+    }
+
+    if (updates.nameHint !== undefined) {
+      allowedUpdates.nameHint = updates.nameHint;
     }
 
     if (Object.keys(allowedUpdates).length === 0) {
@@ -236,11 +250,19 @@ export class FoldersService {
       `Updating folder ${folderId} for user ${userId} with data: ${JSON.stringify(allowedUpdates)}`
     );
 
-    const [updatedFolder] = await this.db
-      .update(folders)
-      .set(allowedUpdates)
-      .where(and(eq(folders.id, folderId), eq(folders.userId, userId)))
-      .returning();
+    const [updatedFolder] = await this.db.transaction(async tx => {
+      const rows = await tx
+        .update(folders)
+        .set(allowedUpdates)
+        .where(and(eq(folders.id, folderId), eq(folders.userId, userId)))
+        .returning();
+
+      if (rows.length > 0) {
+        await bumpContentRevision(tx, userId);
+      }
+
+      return rows;
+    });
 
     if (!updatedFolder) {
       throw new Error('Error updating folder');
@@ -259,17 +281,25 @@ export class FoldersService {
       return null;
     }
 
-    const updatedIds = await this.db
-      .update(folders)
-      .set({ status: FolderStatus.TRASHED })
-      .where(
-        and(
-          eq(folders.userId, userId),
-          inArray(folders.id, folderIds),
-          not(inArray(folders.status, [FolderStatus.TRASHED, FolderStatus.DELETED]))
+    const updatedIds = await this.db.transaction(async tx => {
+      const rows = await tx
+        .update(folders)
+        .set({ status: FolderStatus.TRASHED })
+        .where(
+          and(
+            eq(folders.userId, userId),
+            inArray(folders.id, folderIds),
+            not(inArray(folders.status, [FolderStatus.TRASHED, FolderStatus.DELETED]))
+          )
         )
-      )
-      .returning({ id: folders.id });
+        .returning({ id: folders.id });
+
+      if (rows.length > 0) {
+        await bumpContentRevision(tx, userId);
+      }
+
+      return rows;
+    });
 
     // IMMEDIATELY mark all descendants as inactive_parent in background
     const trashedFolderIds = updatedIds.map(item => item.id);
@@ -316,11 +346,19 @@ export class FoldersService {
   async deleteFolder(userId: string, folderId: string, force: boolean = false): Promise<void> {
     this.logger.log(`${force ? 'deleted' : 'trashed'} folder ${folderId} by user ${userId}`);
 
-    const result = await this.db
-      .update(folders)
-      .set({ status: force ? 'deleted' : 'trashed' })
-      .where(and(eq(folders.id, folderId), eq(folders.userId, userId)))
-      .returning();
+    const result = await this.db.transaction(async tx => {
+      const rows = await tx
+        .update(folders)
+        .set({ status: force ? 'deleted' : 'trashed' })
+        .where(and(eq(folders.id, folderId), eq(folders.userId, userId)))
+        .returning();
+
+      if (rows.length > 0) {
+        await bumpContentRevision(tx, userId);
+      }
+
+      return rows;
+    });
 
     if (result.length === 0) {
       throw new NotFoundException('Folder not found or already deleted');
@@ -389,6 +427,10 @@ export class FoldersService {
       }
 
       updates.metadataEncrypted = restoreItem.metadataEncrypted;
+
+      // The restore payload cannot carry a new hint; clear the stale one so the
+      // client falls back to unwrapping the key for the renamed folder.
+      updates.nameHint = null;
     }
 
     if (restoreItem?.fkWrapped) {
@@ -396,11 +438,19 @@ export class FoldersService {
       updates.parentId = restoreItem.parentId || null;
     }
 
-    const result = await this.db
-      .update(folders)
-      .set(updates)
-      .where(and(eq(folders.id, folderId), eq(folders.userId, userId)))
-      .returning();
+    const result = await this.db.transaction(async tx => {
+      const rows = await tx
+        .update(folders)
+        .set(updates)
+        .where(and(eq(folders.id, folderId), eq(folders.userId, userId)))
+        .returning();
+
+      if (rows.length > 0) {
+        await bumpContentRevision(tx, userId);
+      }
+
+      return rows;
+    });
 
     if (result.length === 0) {
       throw new NotFoundException('Error restoring folder');
@@ -438,14 +488,22 @@ export class FoldersService {
   > {
     this.logger.log(`Marking all trashed folders as deleted for user ${userId}`);
 
-    const result = await this.db
-      .update(folders)
-      .set({ status: 'deleted' })
-      .where(and(eq(folders.userId, userId), eq(folders.status, 'trashed')))
-      .returning({
-        id: folders.id,
-        parentId: folders.parentId,
-      });
+    const result = await this.db.transaction(async tx => {
+      const rows = await tx
+        .update(folders)
+        .set({ status: 'deleted' })
+        .where(and(eq(folders.userId, userId), eq(folders.status, 'trashed')))
+        .returning({
+          id: folders.id,
+          parentId: folders.parentId,
+        });
+
+      if (rows.length > 0) {
+        await bumpContentRevision(tx, userId);
+      }
+
+      return rows;
+    });
 
     if (result.length === 0) {
       this.logger.debug(`No trashed folders found for user ${userId}`);
@@ -533,6 +591,7 @@ export class FoldersService {
         nameHash: folder[folders.nameHash.name],
         parentId: folder[folders.parentId.name],
         metadataEncrypted: folder[folders.metadataEncrypted.name],
+        nameHint: folder[folders.nameHint.name],
         fkWrapped: folder[folders.fkWrapped.name],
         userId: folder[folders.userId.name],
         status: folder[folders.status.name],
@@ -566,16 +625,24 @@ export class FoldersService {
 
     this.logger.log(`Marking ${folderIds.length} folders as ${status}`);
 
-    const conditions = [inArray(folders.id, folderIds)];
+    const conditions = [inArray(folders.id, folderIds), not(eq(folders.status, status))];
 
     if (inStatuses && inStatuses.length > 0) {
       conditions.push(inArray(folders.status, inStatuses));
     }
 
-    await this.db
-      .update(folders)
-      .set({ status: FolderStatus.INACTIVE_PARENT })
-      .where(and(...conditions));
+    await this.db.transaction(async tx => {
+      const rows = await tx
+        .update(folders)
+        .set({ status })
+        .where(and(...conditions))
+        .returning({ userId: folders.userId });
+
+      const userIds = [...new Set(rows.map(row => row.userId))];
+      for (const userId of userIds) {
+        await bumpContentRevision(tx, userId);
+      }
+    });
   }
 
   async collectDescendantFoldersAndFiles(

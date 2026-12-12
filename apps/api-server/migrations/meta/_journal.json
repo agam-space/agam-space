@@ -120,6 +120,13 @@
       "when": 1796848425618,
       "tag": "0016_file_thumbnails",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797017699142,
+      "tag": "0017_content_revision_and_name_hint",
+      "breakpoints": true
     }
   ]
 }

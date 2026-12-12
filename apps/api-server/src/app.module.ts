@@ -18,6 +18,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { PublicShareModule } from './modules/public-share/public-share.module';
 import { InviteCodesModule } from './modules/invite-codes/invite-codes.module';
 import { FavoritesModule } from './modules/favorites/favorites.module';
+import { IndexModule } from '@/modules/index/index.module';
 
 @Module({
   imports: [
@@ -53,6 +54,7 @@ import { FavoritesModule } from './modules/favorites/favorites.module';
     PublicShareModule,
     InviteCodesModule,
     FavoritesModule,
+    IndexModule,
   ],
   providers: [
     {

@@ -31,6 +31,9 @@ export const files = pgTable(
 
     metadataEncrypted: text('metadata_encrypted').notNull(),
 
+    // Encrypted name hint used to build the local search index without unwrapping keys
+    nameHint: text('name_hint'),
+
     // Wrapped file key (encrypted with parent folder key or CMK for root)
     fkWrapped: text('fk_wrapped').notNull(),
 

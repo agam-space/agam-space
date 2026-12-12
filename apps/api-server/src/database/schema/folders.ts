@@ -29,6 +29,9 @@ export const folders = pgTable(
     // Encrypted folder metadata
     metadataEncrypted: text('metadata_encrypted').notNull(),
 
+    // Encrypted name hint used to build the local search index without unwrapping keys
+    nameHint: text('name_hint'),
+
     nameHash: text('name_hash').notNull(),
 
     size: bigint('size', { mode: 'number' }).default(0),

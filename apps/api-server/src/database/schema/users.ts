@@ -1,4 +1,4 @@
-import { boolean, index, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
+import { bigint, boolean, index, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
 
 import { ulidPrimaryKey } from '../utils/ulid';
 
@@ -31,6 +31,10 @@ export const users = pgTable(
 
     oidcProvider: text('oidc_provider'),
     oidcSubject: text('oidc_subject'), // Provider's unique user ID
+
+    // Monotonic counter bumped on every file/folder metadata mutation.
+    // Clients use it to decide whether their local search index is still valid.
+    contentRevision: bigint('content_revision', { mode: 'number' }).notNull().default(0),
   },
   table => ({
     // Indexes for performance
