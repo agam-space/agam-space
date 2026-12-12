@@ -7,6 +7,7 @@ import { updateFileApi } from '../api';
 import { getDecryptedFolderKey } from '../folders/folder-contents';
 import { ClientRegistry } from '../registry/client.registry';
 import { processBatch } from '../utils/batch';
+import { buildNameHintForName } from '../search/name-hint-writer';
 
 export function hashFileName(name: string): string {
   return blake3HashWithEncoding(name.trim(), 'hex');
@@ -29,10 +30,12 @@ export async function renameFile(file: FileEntry, newName: string): Promise<File
 
   const newNameHash = hashFileName(newName);
   const metadataEncrypted = await encryptFileMetadata(updatedMetadata, fileKey);
+  const nameHint = await buildNameHintForName(updatedMetadata.name);
 
   const updates: UpdateFile = {
     nameHash: newNameHash,
     metadataEncrypted,
+    ...(nameHint ? { nameHint } : {}),
   };
 
   const updatedFile = await updateFileApi(file.id, updates);

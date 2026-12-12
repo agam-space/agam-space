@@ -5,6 +5,7 @@ import { ContentTreeManager } from '../content-tree/content-tree.manager';
 import { KeyManager } from '../keys/key-manager';
 import { UploadManager } from '../files/upload/upload-manager';
 import { defineClientRegistry } from './client-registry-definitions';
+import type { SearchIndexManager } from '../search/search.manager';
 
 export const ClientRegistry = defineClientRegistry<{
   apiClient: ApiClient;
@@ -13,6 +14,7 @@ export const ClientRegistry = defineClientRegistry<{
   downloadManager: DownloadManager;
   contentTreeManager: ContentTreeManager;
   cryptoKeyOperationsService: ICryptoKeyOperationsService;
+  searchIndexManager: SearchIndexManager;
 }>([
   'apiClient',
   'keyManager',
@@ -20,6 +22,7 @@ export const ClientRegistry = defineClientRegistry<{
   'downloadManager',
   'contentTreeManager',
   'cryptoKeyOperationsService',
+  'searchIndexManager',
 ]);
 
 export function getClientRegistry() {

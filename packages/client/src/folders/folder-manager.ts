@@ -6,6 +6,7 @@ import { hashFolderName } from './folder-operations';
 import { ApiClientError, createFolderApi } from '../api';
 import { AlreadyExistsError, AppError } from '../errors';
 import { ClientRegistry } from '../registry/client.registry';
+import { buildNameHintForName } from '../search/name-hint-writer';
 
 export class FolderManager {
   /**
@@ -46,11 +47,14 @@ export class FolderManager {
       this.encryptFolderKey(newFolderKey, fkEncryptionKey),
     ]);
 
+    const nameHint = await buildNameHintForName(name);
+
     return {
       parentId,
       nameHash,
       metadataEncrypted,
       fkWrapped,
+      ...(nameHint ? { nameHint } : {}),
     };
   }
 

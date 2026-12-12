@@ -5,6 +5,23 @@ import { UploadManager, UploadManagerCallbacks } from '../../../src/files/upload
 import { AbstractFileReader } from '../../../src/files/upload/abstract-file-reader';
 import { UploadWorkerPool } from '../../../src/files/upload/upload-worker-pool';
 import { UploadItem } from '../../../src/files/upload/types';
+import { ICryptoKeyOperationsService } from '../../../src/keys/crypto-key-operations-service';
+import { ClientRegistry } from '../../../src/registry/client.registry';
+import { deriveIndexKey } from '../../../src/search/index-key';
+import { readNameHint } from '../../../src/search/name-hint';
+
+function makeCryptoService(cmk: Uint8Array | null): ICryptoKeyOperationsService {
+  return {
+    initKeys: jest.fn(),
+    signWithIdentity: jest.fn(),
+    clearAll: jest.fn(),
+    isInitialized: jest.fn(() => cmk !== null),
+    getCMK: jest.fn(async () => cmk),
+    encryptAndEncodeWithCmk: jest.fn(),
+    decodeAndDecryptWithCmk: jest.fn(),
+    getIdentitySignPubKey: jest.fn(),
+  };
+}
 
 jest.mock('../../../src/files/file-manager', () => {
   return {
@@ -142,8 +159,15 @@ function waitForTerminalStatus(callbacks: UploadManagerCallbacks): Promise<{
 }
 
 describe('UploadManager', () => {
+  const cmk = new Uint8Array(32).fill(17);
+
   beforeEach(() => {
     jest.clearAllMocks();
+    ClientRegistry.setCryptoKeyOperationsService(makeCryptoService(cmk));
+  });
+
+  afterAll(() => {
+    ClientRegistry.clear();
   });
 
   describe('enqueue', () => {
@@ -185,6 +209,53 @@ describe('UploadManager', () => {
 
       // Drain the background upload so it doesn't leak into the next test's mocks.
       await donePromise;
+    });
+
+    it('sends a name hint on the create payload', async () => {
+      (createNewFileApi as jest.Mock).mockResolvedValue(makeFileResponse({ chunkCount: 1 }));
+      (uploadFileChunkApi as jest.Mock).mockResolvedValue(undefined);
+      (completeFileUploadApi as jest.Mock).mockResolvedValue(makeFileResponse({ chunkCount: 1 }));
+
+      const callbacks: UploadManagerCallbacks = {};
+      const donePromise = waitForTerminalStatus(callbacks);
+
+      const manager = new UploadManager(
+        { concurrency: 2, chunkSize: 1_000, maxFileSize: 1_000_000 },
+        callbacks,
+        new FakeWorkerPool()
+      );
+      manager.enqueue(
+        new FakeFileReader([new Uint8Array(3)], makeMetadata({ name: 'secret.pdf', size: 3 })),
+        null
+      );
+
+      await donePromise;
+
+      const [payload] = (createNewFileApi as jest.Mock).mock.calls[0];
+      await expect(readNameHint(payload.nameHint, deriveIndexKey(cmk))).resolves.toBe('secret.pdf');
+    });
+
+    it('omits the name hint when the crypto service has no CMK', async () => {
+      ClientRegistry.setCryptoKeyOperationsService(makeCryptoService(null));
+
+      (createNewFileApi as jest.Mock).mockResolvedValue(makeFileResponse({ chunkCount: 1 }));
+      (uploadFileChunkApi as jest.Mock).mockResolvedValue(undefined);
+      (completeFileUploadApi as jest.Mock).mockResolvedValue(makeFileResponse({ chunkCount: 1 }));
+
+      const callbacks: UploadManagerCallbacks = {};
+      const donePromise = waitForTerminalStatus(callbacks);
+
+      const manager = new UploadManager(
+        { concurrency: 2, chunkSize: 1_000, maxFileSize: 1_000_000 },
+        callbacks,
+        new FakeWorkerPool()
+      );
+      manager.enqueue(new FakeFileReader([new Uint8Array(3)], makeMetadata({ size: 3 })), null);
+
+      await donePromise;
+
+      const [payload] = (createNewFileApi as jest.Mock).mock.calls[0];
+      expect(payload).not.toHaveProperty('nameHint');
     });
   });
 

@@ -8,6 +8,7 @@ export * from './content-tree';
 export * from './files';
 export * from './folders';
 export * from './public-share';
+export * from './search';
 
 export * from './api';
 export * from './registry';

@@ -6,6 +6,7 @@ import { encryptEnvelope, encryptJsonEnvelope } from '../crypto/encryption';
 import { patchFolderApi } from '../api';
 import { ClientRegistry } from '../registry/client.registry';
 import { processBatch } from '../utils/batch';
+import { buildNameHintForName } from '../search/name-hint-writer';
 
 export async function renameFolder(folder: FolderEntry, newName: string): Promise<FolderEntry> {
   const folderKey = await getDecryptedFolderKey(folder.id);
@@ -17,10 +18,12 @@ export async function renameFolder(folder: FolderEntry, newName: string): Promis
 
   const nameHash = hashFolderName(updatedMetadata.name);
   const metadataEncrypted = await encryptFolderMetadata(updatedMetadata, folderKey);
+  const nameHint = await buildNameHintForName(updatedMetadata.name);
 
   const updateFolder: UpdateFolder = {
     nameHash,
     metadataEncrypted,
+    ...(nameHint ? { nameHint } : {}),
   };
 
   const updatedFolder = await patchFolderApi(folder.id, updateFolder);

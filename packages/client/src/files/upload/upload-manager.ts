@@ -17,6 +17,7 @@ import { isFolderIdRoot } from '@agam-space/shared-types';
 import { FileEntry } from '../../content-tree/entities';
 import { BoundedQueue } from '../../utils/bounded-queue';
 import { formatBytes } from '../../utils/format';
+import { buildNameHintForName } from '../../search/name-hint-writer';
 
 export interface UploadProgress {
   percent: number; // rounded %
@@ -117,12 +118,16 @@ export class UploadManager {
           extra: { ...metadata.extra, chunkSize: this.config.chunkSize },
         };
         //TODO need extend to include user metadata
-        const req = await new FileManager().prepareNewFileUpload(item.fileMetadata!, item.parentId);
+        const [req, nameHint] = await Promise.all([
+          new FileManager().prepareNewFileUpload(item.fileMetadata!, item.parentId),
+          buildNameHintForName(item.fileMetadata!.name),
+        ]);
 
         item.fileReq = {
           nameHash: req.nameHash,
           metadataEncrypted: req.metadataEncrypted,
           fkWrapped: req.fkWrapped,
+          ...(nameHint ? { nameHint } : {}),
           parentId: isFolderIdRoot(item.parentId) ? null : item.parentId,
           chunkCount: item.fileReader.getChunkCount(this.config.chunkSize),
         };
@@ -261,8 +266,13 @@ export class UploadManager {
       chunkCount: item.fileResponse.chunkCount,
       parentId: item.parentId || 'root',
       isFolder: false,
-      createdAt: new Date(item.fileMetadata.createdAt!),
-      updatedAt: new Date(item.fileMetadata.modifiedAt!),
+      createdAt: new Date(item.fileResponse.createdAt ?? item.fileMetadata.createdAt ?? Date.now()),
+      updatedAt: new Date(
+        item.fileResponse.updatedAt ??
+          item.fileMetadata.modifiedAt ??
+          item.fileMetadata.createdAt ??
+          Date.now()
+      ),
       metadata: {
         ...item.fileMetadata,
       },
