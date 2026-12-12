@@ -19,6 +19,7 @@ import { PublicShareModule } from './modules/public-share/public-share.module';
 import { InviteCodesModule } from './modules/invite-codes/invite-codes.module';
 import { FavoritesModule } from './modules/favorites/favorites.module';
 import { IndexModule } from '@/modules/index/index.module';
+import { NameHashMigrationModule } from '@/modules/name-hash-migration/name-hash-migration.module';
 
 @Module({
   imports: [
@@ -55,6 +56,7 @@ import { IndexModule } from '@/modules/index/index.module';
     InviteCodesModule,
     FavoritesModule,
     IndexModule,
+    NameHashMigrationModule,
   ],
   providers: [
     {
