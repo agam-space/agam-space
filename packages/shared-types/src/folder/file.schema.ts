@@ -22,6 +22,7 @@ export const FileSchema = z.object({
     .min(1)
     .max(1000)
     .regex(BASE64_REGEX, 'Invalid base64 encoded metadata'),
+  nameHint: z.string().max(512).regex(BASE64_REGEX, 'Invalid base64 encoded name hint').nullish(),
   chunkCount: z.number().int().nonnegative(),
   approxSize: bigintSchema,
   thumbnailRevision: z.number().int().nonnegative().nullish(),
@@ -34,6 +35,7 @@ export const CreateFileSchema = z.object({
   fkWrapped: FileSchema.shape.fkWrapped,
   parentId: FileSchema.shape.parentId,
   metadataEncrypted: FileSchema.shape.metadataEncrypted,
+  nameHint: FileSchema.shape.nameHint,
   chunkCount: FileSchema.shape.chunkCount,
 });
 
@@ -42,6 +44,7 @@ export const UpdateFileSchema = z.object({
   fkWrapped: CreateFileSchema.shape.fkWrapped.optional(),
   parentId: CreateFileSchema.shape.parentId.optional(),
   metadataEncrypted: CreateFileSchema.shape.metadataEncrypted.optional(),
+  nameHint: CreateFileSchema.shape.nameHint.optional(),
 });
 
 export const RawFileMetadataSchema = z.object({

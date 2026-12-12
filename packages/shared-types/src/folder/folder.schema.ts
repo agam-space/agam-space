@@ -22,6 +22,7 @@ export const FolderSchema = z.object({
     .min(1)
     .max(500)
     .regex(BASE64_REGEX, 'Invalid base64 encoded metadata'),
+  nameHint: z.string().max(512).regex(BASE64_REGEX, 'Invalid base64 encoded name hint').nullish(),
   fkWrapped: z.string().min(64).max(500).regex(BASE64_REGEX, 'Invalid base64 encoded wrapped key'),
   createdAt: datetimeSchema,
   updatedAt: datetimeSchema,
@@ -32,6 +33,7 @@ export const CreatedFolderSchema = FolderSchema.pick({
   parentId: true,
   nameHash: true,
   metadataEncrypted: true,
+  nameHint: true,
   fkWrapped: true,
 });
 
@@ -39,6 +41,7 @@ export const UpdateFolderSchema = z.object({
   parentId: CreatedFolderSchema.shape.parentId.optional(),
   nameHash: CreatedFolderSchema.shape.nameHash.optional(),
   metadataEncrypted: CreatedFolderSchema.shape.metadataEncrypted.optional(),
+  nameHint: CreatedFolderSchema.shape.nameHint.optional(),
   fkWrapped: CreatedFolderSchema.shape.fkWrapped.optional(),
 });
 

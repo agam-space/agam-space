@@ -37,3 +37,6 @@ export * from './public-share/public-share-content.schema';
 
 // invite types
 export * from './invite/invite.schema';
+
+// search index metadata export
+export * from './search/index-entry.schema';
