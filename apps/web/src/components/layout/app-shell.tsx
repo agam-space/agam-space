@@ -14,6 +14,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { NameHashMigrationService } from '@/services/name-hash-migration.service';
 import { SearchService } from '@/services/search.service';
 import { SessionService } from '@/services/session.service';
 import { useSearchStore } from '@/store/search.store';
@@ -39,6 +40,7 @@ export function AppShell({ children, showSidebar }: Props) {
 
   useEffect(() => {
     SearchService.start();
+    NameHashMigrationService.start();
   }, [pathname]);
 
   const handleLogout = async () => {

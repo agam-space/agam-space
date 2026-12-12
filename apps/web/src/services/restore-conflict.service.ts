@@ -7,10 +7,10 @@ import {
   FileEntry,
   FolderEntry,
   folderManager,
+  folderNameHashInput,
   getDecryptedFileKeyById,
   getDecryptedFolderKey,
-  hashFileName,
-  hashFolderName,
+  nameHashService,
 } from '@agam-space/client';
 import {
   FolderMetadata,
@@ -59,7 +59,8 @@ export class RestoreConflictService {
 
   /**
    * Find an available name by trying suffixes until one doesn't conflict
-   * Requires hashFileName function to compute hashes for candidate names
+   * Hashes candidate names with the session keyed hash so the duplicate check
+   * sees the same `v2:` tokens every write path produces.
    */
   static async findAvailableName(
     baseName: string,
@@ -68,10 +69,14 @@ export class RestoreConflictService {
   ): Promise<{ name: string; suffix: number }> {
     let suffix = 1;
     const maxAttempts = 100;
+    const nameHashKey = await nameHashService.ensureKey();
 
     while (suffix <= maxAttempts) {
       const candidateName = this.generateNameWithSuffix(baseName, suffix);
-      const nameHash = isFolder ? hashFolderName(candidateName) : hashFileName(candidateName);
+      const nameHash = nameHashService.hashNameWithKey(
+        isFolder ? folderNameHashInput(candidateName) : candidateName,
+        nameHashKey
+      );
 
       const checkResult = isFolder
         ? await batchCheckFolderExists([{ parentId, nameHash }])
@@ -155,7 +160,9 @@ export class RestoreConflictService {
       // STEP 3: Generate new name and prepare metadata
       const { name: newName } = await this.findAvailableName(itemName, finalParentId, isFolder);
       finalName = newName;
-      const newNameHash = isFolder ? hashFolderName(newName) : hashFileName(newName);
+      const newNameHash = await nameHashService.hashName(
+        isFolder ? folderNameHashInput(newName) : newName
+      );
 
       // Get encryption key for item to decrypt metadata
       let itemEncryptionKey: Uint8Array;

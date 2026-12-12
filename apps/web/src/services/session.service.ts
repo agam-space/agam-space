@@ -10,6 +10,7 @@ import {
   logoutApi,
 } from '@agam-space/client';
 import { LogoutSync } from './cross-tab/logout-sync';
+import { NameHashMigrationService } from './name-hash-migration.service';
 import { SearchService } from './search.service';
 import { SessionUnlockManager } from './session-unlock-manager';
 import { TrustedDevicesService } from './trusted-devices.service';
@@ -82,5 +83,6 @@ export async function resetAllState() {
 
   SessionUnlockManager.clearAutoUnlockData().catch(() => {});
   ClientRegistry.getContentTreeManager().clear();
+  NameHashMigrationService.reset();
   await SearchService.reset();
 }
