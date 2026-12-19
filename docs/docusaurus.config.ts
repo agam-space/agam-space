@@ -8,8 +8,10 @@ const config: Config = {
   favicon: 'img/favicon.ico',
 
   url:
-    process.env.NODE_ENV === 'production' ? 'https://docs.agamspace.app' : 'http://localhost:3002',
-  baseUrl: '/',
+    process.env.NODE_ENV === 'production'
+      ? 'https://agam-space.github.io'
+      : 'http://localhost:3002',
+  baseUrl: process.env.NODE_ENV === 'production' ? '/agam-space/' : '/',
 
   organizationName: 'agam-space',
   projectName: 'agam-space',
@@ -46,17 +48,6 @@ const config: Config = {
       } satisfies Preset.Options,
     ],
   ],
-
-  scripts:
-    process.env.NODE_ENV === 'production'
-      ? [
-          {
-            src: 'https://tmp.agamspace.app/fetch.js',
-            'data-website-id': '90e2e940-4fa9-44f9-a286-2ab32b86a01c',
-            defer: true,
-          },
-        ]
-      : [],
 
   themeConfig: {
     image: 'img/hero.png',

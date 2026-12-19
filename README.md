@@ -55,21 +55,21 @@ Once stable, this warning will be removed.
 - Admin panel for user and quota management
 - SSO support (Authelia, Authentik, Keycloak, PocketID)
 
-**See [Features](https://docs.agamspace.app/features) for complete list.**
+**See [Features](https://agam-space.github.io/agam-space/features) for complete list.**
 
 ## Documentation
 
-📚 **Full documentation: [docs.agamspace.app](https://docs.agamspace.app)**
+📚 **Full documentation: [agam-space.github.io/agam-space](https://agam-space.github.io/agam-space)**
 
 Quick links:
 
-- [Installation](https://docs.agamspace.app/installation/docker-compose) -
+- [Installation](https://agam-space.github.io/agam-space/installation/docker-compose) -
   Docker setup
-- [Configuration](https://docs.agamspace.app/configuration/) - SSO, quotas,
+- [Configuration](https://agam-space.github.io/agam-space/configuration/) - SSO, quotas,
   users
-- [Security](https://docs.agamspace.app/security) - How encryption works
-- [Architecture](https://docs.agamspace.app/architecture) - Technical details
-- [FAQ](https://docs.agamspace.app/faq) - Common questions
+- [Security](https://agam-space.github.io/agam-space/security) - How encryption works
+- [Architecture](https://agam-space.github.io/agam-space/architecture) - Technical details
+- [FAQ](https://agam-space.github.io/agam-space/faq) - Common questions
 
 ## Why I Built This
 
@@ -138,7 +138,7 @@ docker-compose up -d
 Access at http://localhost:3331
 
 **For production setup with HTTPS, reverse proxy, and more:** 👉
-[Installation Guide](https://docs.agamspace.app/installation/docker-compose)
+[Installation Guide](https://agam-space.github.io/agam-space/installation/docker-compose)
 
 ## Tech Stack
 
@@ -212,7 +212,7 @@ All encryption happens client-side in your browser. The server stores only
 encrypted blobs and cannot decrypt your data.
 
 **Read the full security model:**
-[Security Documentation](https://docs.agamspace.app/security)
+[Security Documentation](https://agam-space.github.io/agam-space/security)
 
 **Not professionally audited** - Use at your own risk.
 
@@ -226,7 +226,7 @@ Possible features under consideration:
 - Public links with expiry
 - Encrypted tags and search
 
-**See [Roadmap](https://docs.agamspace.app/features/roadmap) for details.**
+**See [Roadmap](https://agam-space.github.io/agam-space/features/roadmap) for details.**
 
 ## CI/CD
 

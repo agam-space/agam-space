@@ -217,7 +217,7 @@ export default function TrustedDevicesPage() {
               Register This Device
             </Button>
             <a
-              href='https://docs.agamspace.app/security/cmk-unlock'
+              href='https://agam-space.github.io/agam-space/security/cmk-unlock'
               target='_blank'
               rel='noopener noreferrer'
               className='text-sm text-primary hover:underline'
